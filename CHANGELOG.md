@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](../../releases/tag/v0.5.0) - 2026-11-24
+
+Changes since [v0.4.0](../../releases/tag/v0.4.0).
+
+### Library (`@darosh/twlch`)
+
+- added the `et` computed set (`et: true`, `etAt`, `etCurve`, `@darosh/twlch/et`, `twlch-et` browser builds): the epicycle model's scale curve with each colour moved along it to the point closest to the HCT tone ladder, so every hue has the same CIE L* tone (and contrast) at a given shade (shades 100–900 exactly; 50 and 950 up to ~3 tones off where the curve ends). Nothing is refitted (about 3.5 ΔE from Tailwind on average, most of it Tailwind's own L* spread between hues)
+
+### Demo app
+
+- added the `et` dataset
+
 ## [0.4.0](../../releases/tag/v0.4.0) - 2026-11-20
 
 Changes since [v0.3.1](../../releases/tag/v0.3.1).

@@ -1,6 +1,6 @@
 {
   "name": "@darosh/twlch",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Tailwind scales interpolation",
   "keywords": [
     "color",
@@ -62,6 +62,14 @@
     "./hct/browser": {
       "types": "./dist/index-hct.d.mts",
       "default": "./dist/browser/twlch-hct.bundle.module.min.js"
+    },
+    "./et": {
+      "types": "./dist/index-et.d.mts",
+      "default": "./dist/index-et.mjs"
+    },
+    "./et/browser": {
+      "types": "./dist/index-et.d.mts",
+      "default": "./dist/browser/twlch-et.bundle.module.min.js"
     },
     "./package.json": "./package.json"
   },

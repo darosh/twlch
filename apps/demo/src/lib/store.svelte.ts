@@ -1,22 +1,23 @@
 import Color from "colorjs.io";
 import { tailwind } from "@darosh/twlch";
 import type { Family } from "@darosh/twlch";
-import { epicyclesAt, fourierAt, hctAt, twlch, twlchAnchors, twlchHue } from "@darosh/twlch";
+import { epicyclesAt, etAt, fourierAt, hctAt, twlch, twlchAnchors, twlchHue } from "@darosh/twlch";
 import type { DatasetName, Generator, Interpolation, TwlchResult } from "@darosh/twlch";
 import { colorName, uniqueName } from "./custom.ts";
 import { oklchToHex } from "./color.ts";
 import { SPACES, convertFamilies } from "./spaces.ts";
 import type { PlotFamily, SpaceId } from "./spaces.ts";
 
-/** Datasets in the UI. "fourier", "epicycles" and "hct" are dummy ones: the chromatic scales computed by a fitted model. */
+/** Datasets in the UI. "fourier", "epicycles", "hct" and "et" are dummy ones: the chromatic scales computed by a fitted model. */
 export type Dataset = DatasetName | Generator;
-export const DATASETS: Dataset[] = ["chromatic", "neutral", "fourier", "epicycles", "hct"];
+export const DATASETS: Dataset[] = ["chromatic", "neutral", "fourier", "epicycles", "hct", "et"];
 /** The library's dataset and (optional) generator behind a UI dataset. */
 export const libDataset = (d: Dataset): { dataset: DatasetName; generator?: Generator } =>
-  d === "fourier" || d === "epicycles" || d === "hct"
+  d === "fourier" || d === "epicycles" || d === "hct" || d === "et"
     ? { dataset: "chromatic", generator: d }
     : { dataset: d };
-const isGenerated = (d: Dataset) => d === "fourier" || d === "epicycles" || d === "hct";
+const isGenerated = (d: Dataset) =>
+  d === "fourier" || d === "epicycles" || d === "hct" || d === "et";
 /** Custom scales are shared by the chromatic and computed datasets; neutral keeps its own. */
 const poolOf = (d: Dataset) => (d === "neutral" ? "neutral" : "chromatic");
 /** Library options that select a dataset. */
@@ -96,7 +97,7 @@ export type Scale = {
 const DENSE = 12; // points per shade step, as the plots resample
 /** A scale of a computed set at `hue`, sampled between the shades from the model's own function. */
 function denseAt(generator: Generator, hue: number, name: string): Family {
-  const at = { fourier: fourierAt, epicycles: epicyclesAt, hct: hctAt }[generator];
+  const at = { fourier: fourierAt, epicycles: epicyclesAt, hct: hctAt, et: etAt }[generator];
   const shades = tailwind.shades;
   const l: number[] = [];
   const c: number[] = [];
@@ -157,7 +158,7 @@ class Store {
 
   /** All scales sorted around the hue wheel. */
   scales = $derived.by<Scale[]>(() => {
-    // fourier / epicycles / hct: the model evaluated at each chromatic family's hue, to compare against the real ones
+    // fourier / epicycles / hct / et: the model evaluated at each chromatic family's hue, to compare against the real ones
     const source = isGenerated(this.dataset)
       ? tailwind.chromatic.map((f): Family => {
           const r = twlchHue(f.h[5], datasetOpts(this.dataset));
@@ -242,7 +243,7 @@ class Store {
     idx.forEach((i, q) => (fams[i] = { ...fams[i], dense: dense[q] }));
     return fams;
   });
-  /** For fourier / epicycles / hct: the model sampled every 2° of hue, so smooth 3D guides use its exact values. */
+  /** For fourier / epicycles / hct / et: the model sampled every 2° of hue, so smooth 3D guides use its exact values. */
   ringFamilies = $derived.by<PlotFamily[] | null>(() => {
     if (!isGenerated(this.dataset)) return null;
     const opts = datasetOpts(this.dataset);

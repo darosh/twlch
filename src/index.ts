@@ -1,5 +1,6 @@
 import type Color from "colorjs.io";
 import { epicyclesSource } from "./calc.epicycles.ts";
+import { etSource } from "./calc.et.ts";
 import { fourierSource } from "./calc.fourier.ts";
 import { hctSource } from "./calc.hct.ts";
 import * as core from "./scale.ts";
@@ -18,9 +19,10 @@ export type { Family, TailwindData } from "./data.ts";
 export { fourierAt, fourierCurve, fourierHues, fourierSource } from "./calc.fourier.ts";
 export { epicyclesAt, epicyclesCurve, epicyclesHues, epicyclesSource } from "./calc.epicycles.ts";
 export { hctAt, hctCurve, hctHue, hctHues, hctSource } from "./calc.hct.ts";
+export { etAt, etCurve, etHues, etSource } from "./calc.et.ts";
 
 /** Which fitted model computes the scales, instead of interpolating the Tailwind families. */
-export type Generator = "fourier" | "epicycles" | "hct";
+export type Generator = "fourier" | "epicycles" | "hct" | "et";
 
 export interface TwlchOptions extends CoreOptions {
   /**
@@ -42,16 +44,24 @@ export interface TwlchOptions extends CoreOptions {
    * Not together with `fourier` or `epicycles`.
    */
   hct?: boolean;
+  /**
+   * Compute the scales as a hybrid (see calc.et.ts): hue and chroma from the epicycle model, lightness from the
+   * HCT tone ladder, so every hue has the same tone (and contrast) at a given shade. Chroma is lowered softly
+   * where that tone does not fit Display P3. Chromatic only: `dataset` is ignored. Not together with another
+   * computed set.
+   */
+  et?: boolean;
 }
 
 const sources: Record<Generator, CurveSource> = {
   fourier: fourierSource,
   epicycles: epicyclesSource,
   hct: hctSource,
+  et: etSource,
 };
-const sourceOf = (o: Pick<TwlchOptions, "fourier" | "epicycles" | "hct">) => {
-  const on = (["fourier", "epicycles", "hct"] as const).filter((k) => o[k]);
-  if (on.length > 1) throw new Error("twlch: choose one of `fourier`, `epicycles` or `hct`");
+const sourceOf = (o: Pick<TwlchOptions, "fourier" | "epicycles" | "hct" | "et">) => {
+  const on = (["fourier", "epicycles", "hct", "et"] as const).filter((k) => o[k]);
+  if (on.length > 1) throw new Error("twlch: choose one of `fourier`, `epicycles`, `hct` or `et`");
   return on.length ? sources[on[0]] : undefined;
 };
 
@@ -65,7 +75,7 @@ export function twlchHue(
   hue: number,
   opts: Pick<
     TwlchOptions,
-    "dataset" | "delta" | "interpolation" | "fourier" | "epicycles" | "hct"
+    "dataset" | "delta" | "interpolation" | "fourier" | "epicycles" | "hct" | "et"
   > = {},
 ): TwlchResult {
   return core.twlchHue(hue, opts, sourceOf(opts));
