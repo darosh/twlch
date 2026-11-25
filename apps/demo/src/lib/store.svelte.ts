@@ -74,8 +74,20 @@ export type SharedState = {
   filter: ScaleFilter;
   copyFormat: "hex" | "oklch";
   space: SpaceId;
+  global: GlobalShift;
   custom: CustomSpec[];
 };
+
+/** Relative shifts applied on top of every scale (stock and custom); the scales' own values stay untouched. */
+export type GlobalShift = {
+  /** Degrees added to every scale's OKLCH hue. */
+  hue: number;
+  /** Added to every scale's chroma δ (chroma × (1 + δ)). */
+  delta: number;
+};
+export const NO_SHIFT: GlobalShift = { hue: 0, delta: 0 };
+
+const wrap360 = (a: number) => ((a % 360) + 360) % 360;
 
 export type Scale = {
   id: string;
@@ -151,6 +163,7 @@ class Store {
   hover = $state<string | null>(null);
   selectedId = $state<string | null>(null);
   custom = $state<CustomDef[]>([]);
+  global = $state<GlobalShift>({ ...NO_SHIFT });
 
   private memo = new Map<string, { key: string; scale: Scale }>();
 
@@ -158,10 +171,17 @@ class Store {
 
   /** All scales sorted around the hue wheel. */
   scales = $derived.by<Scale[]>(() => {
-    // fourier / epicycles / hct / et: the model evaluated at each chromatic family's hue, to compare against the real ones
-    const source = isGenerated(this.dataset)
+    const { hue: gHue, delta: gDelta } = this.global;
+    const generated = isGenerated(this.dataset);
+    const { generator } = libDataset(this.dataset);
+    // fourier / epicycles / hct / et: the model evaluated at each chromatic family's hue, to compare against the real ones.
+    // The global shift moves the hue the model is sampled at (so L, C and the hue drift follow), and δ goes through the model.
+    const source: Family[] = generated
       ? tailwind.chromatic.map((f): Family => {
-          const r = twlchHue(f.h[5], datasetOpts(this.dataset));
+          const r = twlchHue(wrap360(f.h[5] + gHue), {
+            ...datasetOpts(this.dataset),
+            delta: Math.max(-0.99, gDelta),
+          });
           return {
             name: f.name,
             l: r.swatches.map((s) => s.l),
@@ -169,24 +189,39 @@ class Store {
             h: r.swatches.map((s) => s.h),
           };
         })
-      : tailwind[this.dataset];
-    const { generator } = libDataset(this.dataset);
+      : tailwind[this.dataset as "chromatic" | "neutral"];
     const hueOf = new Map(tailwind.chromatic.map((f) => [f.name, f.h[5]]));
-    const stock = source.map((f): Scale => ({
-      id: "tw:" + f.name,
-      name: f.name,
-      kind: "tailwind",
-      family: f,
-      dense: generator ? denseAt(generator, hueOf.get(f.name) ?? f.h[5], f.name) : undefined,
-      hex: f.l.map((_, i) => hexOf(oklchToHex(f.l[i], f.c[i], f.h[i]))),
-      hue: f.h[5],
-    }));
+    const shifted = gHue !== 0 || gDelta !== 0;
+    const stock = source.map((f0): Scale => {
+      // real data has no model to resample, so its finished scales are rotated / scaled instead
+      const f: Family =
+        shifted && !generated
+          ? {
+              ...f0,
+              c: f0.c.map((c) => c * Math.max(0, 1 + gDelta)),
+              h: f0.h.map((h) => wrap360(h + gHue)),
+            }
+          : f0;
+      return {
+        id: "tw:" + f0.name,
+        name: f0.name,
+        kind: "tailwind",
+        family: f,
+        // the model's smooth function is exact only without a chroma scale
+        dense:
+          generator && gDelta === 0
+            ? denseAt(generator, wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue), f0.name)
+            : undefined,
+        hex: f.l.map((_, i) => hexOf(oklchToHex(f.l[i], f.c[i], f.h[i]))),
+        hue: f.h[5],
+      };
+    });
     const own: Scale[] = [];
     // Editing one scale shouldn't regenerate the other 50: reuse results whose parameters didn't change.
     const seen = new Map<string, { key: string; scale: Scale }>();
     for (const def of this.custom) {
       if (poolOf(def.dataset) !== poolOf(this.dataset)) continue; // chromatic and computed datasets share their custom scales
-      const key = this.dataset + JSON.stringify(def);
+      const key = this.dataset + JSON.stringify(def) + "|" + gHue + "|" + gDelta;
       const hit = this.memo.get(def.id);
       if (hit && hit.key === key) {
         seen.set(def.id, hit);
@@ -194,20 +229,22 @@ class Store {
         continue;
       }
       try {
+        // final values = the scale's own plus the global shift
+        const delta = Math.max(-0.99, def.delta + gDelta);
         const base = {
           ...datasetOpts(this.dataset),
-          delta: def.delta,
+          delta,
           interpolation: def.interpolation,
         };
         const r =
           def.kind === "color"
-            ? twlch(nudged(def.color, def.hueNudge), {
+            ? twlch(nudged(def.color, def.hueNudge + gHue), {
                 ...base,
                 mode: def.mode,
                 shade: def.shade ?? undefined,
               })
-            : twlchHue(def.hue, base);
-        const scale = fromResult(def, r, this.dataset);
+            : twlchHue(wrap360(def.hue + gHue), base);
+        const scale = fromResult({ ...def, delta }, r, this.dataset);
         seen.set(def.id, { key, scale });
         own.push(scale);
       } catch {
@@ -347,23 +384,44 @@ class Store {
     this.addColor(s.hex[5]);
   }
 
+  /** Apply a patch to a def; keeps an auto name following the colour. */
+  private patched(d: CustomDef, patch: Partial<CustomDef>): CustomDef {
+    const next = { ...d, ...patch } as CustomDef;
+    if (next.autoName && patch.name === undefined) {
+      // follow the colour while the name hasn't been typed by hand
+      const probe =
+        next.kind === "color"
+          ? next.color
+          : twlchHue(next.hue, {
+              ...datasetOpts(this.dataset),
+              interpolation: next.interpolation,
+            }).swatches[5].hex;
+      next.name = uniqueName(colorName(probe), this.names(d.id));
+    }
+    if (patch.name !== undefined) next.autoName = false;
+    return next;
+  }
+
   update(id: string, patch: Partial<CustomDef>) {
+    this.custom = this.custom.map((d) => (d.id === id ? this.patched(d, patch) : d));
+  }
+
+  /** Patch every custom def; `fn` returns the patch for each (or null to skip it). */
+  updateAll(fn: (d: CustomDef) => Partial<CustomDef> | null) {
     this.custom = this.custom.map((d) => {
-      if (d.id !== id) return d;
-      const next = { ...d, ...patch } as CustomDef;
-      if (next.autoName && patch.name === undefined) {
-        // follow the colour while the name hasn't been typed by hand
-        const probe =
-          next.kind === "color"
-            ? next.color
-            : twlchHue(next.hue, {
-                ...datasetOpts(this.dataset),
-                interpolation: next.interpolation,
-              }).swatches[5].hex;
-        next.name = uniqueName(colorName(probe), this.names(id));
-      }
-      if (patch.name !== undefined) next.autoName = false;
-      return next;
+      const p = fn(d);
+      return p ? this.patched(d, p) : d;
+    });
+  }
+
+  /** Set fit mode, shade or interpolation on every def the field applies to. */
+  setAll(patch: { mode?: "snap" | "match"; shade?: number | null; interpolation?: Interpolation }) {
+    const { interpolation, ...colorOnly } = patch;
+    this.updateAll((d) => {
+      const p: Partial<CustomDef> = {};
+      if (interpolation !== undefined) p.interpolation = interpolation;
+      if (d.kind === "color") Object.assign(p, colorOnly);
+      return Object.keys(p).length ? p : null;
     });
   }
 
@@ -379,6 +437,7 @@ class Store {
       filter: this.filter,
       copyFormat: this.copyFormat,
       space: this.space,
+      global: { ...this.global },
       custom: this.custom.map((d): CustomSpec => {
         const { id: _id, ...rest } = d;
         return rest;
@@ -391,6 +450,7 @@ class Store {
     this.filter = s.filter;
     this.copyFormat = s.copyFormat;
     this.space = s.space;
+    this.global = { ...s.global };
     this.custom = s.custom.map((d) => ({ ...d, id: nextId() }) as CustomDef);
     this.selectedId = null;
   }

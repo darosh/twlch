@@ -70,6 +70,7 @@ export async function encodeState(s: SharedState): Promise<string> {
     FORMATS.indexOf(s.copyFormat),
     SPACE_IDS.indexOf(s.space),
     s.custom.map(toRow),
+    [s.global.hue, s.global.delta],
   ]);
   const bytes = new TextEncoder().encode(json);
   if (typeof CompressionStream === "undefined") return "p" + b64.enc(bytes);
@@ -79,12 +80,13 @@ export async function encodeState(s: SharedState): Promise<string> {
 export async function decodeState(text: string): Promise<SharedState> {
   const body = b64.dec(text.slice(1));
   const bytes = text[0] === "z" ? await pipe(body, new DecompressionStream("deflate-raw")) : body;
-  const [d, f, m, sp, rows] = JSON.parse(new TextDecoder().decode(bytes)) as [
+  const [d, f, m, sp, rows, g] = JSON.parse(new TextDecoder().decode(bytes)) as [
     number,
     number,
     number,
     number,
     Row[],
+    [number, number]?,
   ];
   const state: SharedState = {
     // tolerate out-of-range values (older links) by falling back to defaults
@@ -92,6 +94,7 @@ export async function decodeState(text: string): Promise<SharedState> {
     filter: FILTERS[f] ?? FILTERS[0],
     copyFormat: FORMATS[m] ?? FORMATS[0],
     space: SPACE_IDS[sp] ?? SPACE_IDS[0],
+    global: { hue: Number(g?.[0] ?? 0) || 0, delta: Number(g?.[1] ?? 0) || 0 },
     custom: rows.map(fromRow),
   };
   return state;

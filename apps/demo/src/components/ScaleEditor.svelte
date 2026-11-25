@@ -62,12 +62,92 @@
     }
   }
   const shadeLabel = (shade: number | null) => (shade === null ? "auto" : String(shade));
+
+  // Global tab: relative changes to every custom scale.
+  let tab = $state<"selected" | "global">("selected");
+  const colorDefs = $derived(store.custom.filter((d) => d.kind === "color"));
+  /** The shared value, or "mixed" when the scales differ. */
+  function common<T>(vals: T[]): T | "mixed" | undefined {
+    if (!vals.length) return undefined;
+    return vals.every((v) => v === vals[0]) ? vals[0] : "mixed";
+  }
+  const gMode = $derived(common(colorDefs.map((d) => d.mode)));
+  const gShade = $derived(common(colorDefs.map((d) => d.shade)));
+  const gInterp = $derived(common(store.custom.map((d) => d.interpolation)));
+  const sign = (n: number) => (n >= 0 ? "+" : "");
 </script>
 
 <div class="flex flex-col gap-4 p-4">
-  <h2 class="display text-lg">Edit</h2>
+  <div class="flex items-center justify-between gap-2">
+    <h2 class="display text-lg">Edit</h2>
+    <ToggleGroup.Root type="single" variant="outline" size="sm" bind:value={() => tab, (v) => v && (tab = v as "selected" | "global")}>
+      <ToggleGroup.Item value="selected">Selected</ToggleGroup.Item>
+      <ToggleGroup.Item value="global">Global</ToggleGroup.Item>
+    </ToggleGroup.Root>
+  </div>
 
-  {#if !scale}
+  {#if tab === "global"}
+    <Field.FieldGroup>
+      <p class="text-xs text-muted-foreground">
+        Shifts every scale, Tailwind's own included, on top of its individual values. Fit, shade and interpolation overwrite those values on custom scales.
+      </p>
+
+      <Field.Field>
+        <div class="flex items-baseline justify-between">
+          <Field.FieldLabel>Hue shift / nudge</Field.FieldLabel>
+          <button class="tnum text-xs text-muted-foreground hover:text-foreground" onclick={() => (store.global.hue = 0)} title="Reset">
+            {sign(store.global.hue)}{store.global.hue.toFixed(1)}°
+          </button>
+        </div>
+        <Slider type="single" min={-60} max={60} step={0.5} value={store.global.hue} onValueChange={(v) => (store.global.hue = v)} ondblclick={() => (store.global.hue = 0)} />
+        <Field.FieldDescription>Added to each custom colour scale's hue nudge and each hue scale's hue. Tailwind's own scales have no nudge, so their final colours are turned instead. Double-click to reset.</Field.FieldDescription>
+      </Field.Field>
+
+      <Field.Field>
+        <div class="flex items-baseline justify-between">
+          <Field.FieldLabel>Chroma δ</Field.FieldLabel>
+          <button class="tnum text-xs text-muted-foreground hover:text-foreground" onclick={() => (store.global.delta = 0)} title="Reset">
+            {sign(store.global.delta)}{(store.global.delta * 100).toFixed(0)}%
+          </button>
+        </div>
+        <Slider type="single" min={-0.6} max={0.6} step={0.01} value={store.global.delta} onValueChange={(v) => (store.global.delta = v)} ondblclick={() => (store.global.delta = 0)} />
+        <Field.FieldDescription>Added to each scale's own chroma δ. Double-click to reset.</Field.FieldDescription>
+      </Field.Field>
+
+      <Field.Field>
+        <Field.FieldLabel>Fit</Field.FieldLabel>
+        <ToggleGroup.Root type="single" variant="outline" size="sm" class="w-full" disabled={!colorDefs.length} bind:value={() => (gMode === "mixed" ? "" : (gMode ?? "")), (v) => v && store.setAll({ mode: v as "snap" | "match" })}>
+          <ToggleGroup.Item value="snap" class="flex-1">snap</ToggleGroup.Item>
+          <ToggleGroup.Item value="match" class="flex-1">match</ToggleGroup.Item>
+        </ToggleGroup.Root>
+        <Field.FieldDescription>{gMode === "mixed" ? "Mixed. " : ""}Only applies to custom colour scales.</Field.FieldDescription>
+      </Field.Field>
+
+      <Field.Field>
+        <Field.FieldLabel>Color sits at shade</Field.FieldLabel>
+        <Select.Root type="single" disabled={!colorDefs.length} value={gShade === "mixed" || gShade === undefined ? "" : shadeLabel(gShade)} onValueChange={(v) => v && store.setAll({ shade: v === "auto" ? null : Number(v) })}>
+          <Select.Trigger size="sm" class="w-full">{gShade === "mixed" ? "Mixed" : gShade === undefined ? "–" : shadeLabel(gShade)}</Select.Trigger>
+          <Select.Content>
+            <Select.Group>
+              {#each ["auto", ...tailwind.shades.map(String)] as v}
+                <Select.Item value={v} label={v}>{v}</Select.Item>
+              {/each}
+            </Select.Group>
+          </Select.Content>
+        </Select.Root>
+      </Field.Field>
+
+      <Field.Field>
+        <Field.FieldLabel>Interpolation across hue</Field.FieldLabel>
+        <ToggleGroup.Root type="single" variant="outline" size="sm" class="w-full" disabled={!store.custom.length} bind:value={() => (gInterp === "mixed" ? "" : (gInterp ?? "")), (v) => v && store.setAll({ interpolation: v as Interpolation })}>
+          {#each INTERPOLATIONS as it}
+            <ToggleGroup.Item value={it.value} class="flex-1">{it.label}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
+        <Field.FieldDescription>{gInterp === "mixed" ? "Mixed. " : ""}Only applies to custom scales.</Field.FieldDescription>
+      </Field.Field>
+    </Field.FieldGroup>
+  {:else if !scale}
     <p class="text-sm text-muted-foreground">
       Select a scale on the right to inspect it, or press <b class="text-foreground">+</b> to generate one from a color. Scales you add are editable and update everywhere live.
     </p>
