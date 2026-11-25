@@ -19,7 +19,9 @@
   let visible = $state(false);
   let glide = $state(false);
 
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
   function show(e: PointerEvent, scale: Scale, i: number) {
+    clearTimeout(hideTimer);
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     tip = { x: r.left + r.width / 2, y: r.top - 6, scale, i };
     if (!visible) {
@@ -27,12 +29,16 @@
       visible = true;
       requestAnimationFrame(() => (glide = true));
     }
-    store.hover = scale.name;
   }
   function hide() {
+    clearTimeout(hideTimer);
     visible = false;
-    store.hover = null;
   }
+  // Leaving a swatch hides the tooltip after a short delay; entering another swatch cancels it.
+  const hideSoon = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, 120);
+  };
   const copyAll = (s: Scale) =>
     copy(s.hex.map((_, i) => swatchValue(s, i, store.copyFormat)).join("\n"), `Copied ${s.name} (${s.hex.length} colors)`);
 </script>
@@ -60,8 +66,8 @@
     <p class="text-sm text-muted-foreground">Sorted by hue. Click a swatch to copy its value, a name to copy the whole scale, one color per line.</p>
   </div>
 
-  <div class="flex flex-col gap-1" role="presentation" onpointerleave={hide}>
-    <div class="flex items-center gap-1">
+  <div class="flex flex-col" role="presentation">
+    <div class="flex items-center gap-1 pb-1">
       <span class="w-32 shrink-0"></span>
       <div class="grid gap-1" style="grid-template-columns: repeat(11, minmax(0, 36px))">
         {#each tailwind.shades as shade}
@@ -71,14 +77,15 @@
     </div>
     {#each store.visible as s (s.id)}
       <div
-        class="flex items-center gap-1 rounded-md py-0.5 transition-opacity {store.hover && store.hover !== s.name ? 'opacity-40' : ''} {store.selectedId === s.id ? 'bg-muted/60' : ''}"
+        role="presentation"
+        class="flex w-fit items-center gap-1 rounded-md py-1 {store.hover && store.hover !== s.name ? 'opacity-40' : ''} {store.selectedId === s.id ? 'bg-muted/60' : ''}"
+        onpointerenter={() => (store.hover = s.name)}
+        onpointerleave={() => (store.hover = null)}
       >
         <button
           class="w-32 shrink-0 truncate text-left text-sm hover:underline {s.kind !== 'tailwind' ? 'font-semibold' : ''}"
           title="Copy all {s.hex.length} colors"
           onclick={() => copyAll(s)}
-          onpointerenter={() => (store.hover = s.name)}
-          onpointerleave={() => (store.hover = null)}
         >
           {s.name}
         </button>
@@ -90,6 +97,7 @@
               style:color={i < 6 ? "#000" : "#fff"}
               aria-label="{s.name} {tailwind.shades[i]} {hx}"
               onpointerenter={(e) => show(e, s, i)}
+              onpointerleave={hideSoon}
               onclick={() => copy(swatchValue(s, i, store.copyFormat))}
             >{#if contrast}{tailwind.shades[i]}{#if labelContrast(parseInt(hx.slice(1), 16), i) < Number(threshold)}<svg class="absolute top-[1px] right-[2px] size-[1.12em]" viewBox="0 0 24 24" stroke="none" fill="currentColor" stroke-width="0"  aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>{/if}{/if}</button>
           {/each}
