@@ -21,6 +21,7 @@ import {
   epicyclesHues,
 } from "./calc.epicycles.generated.ts";
 import { pchip } from "./pchip.ts";
+import { withEnds } from "./ends.ts";
 
 export { epicyclesHues };
 
@@ -44,12 +45,8 @@ function tone(c: { l: number; c: number; h: number }): number {
   return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (y * 24389) / 27;
 }
 
-/** The colour (OKLCH) at a shade from 50 to 950 and a hue in degrees; `contrast` 0 … 1 (default 0). */
-export function epicyclesAt(
-  shade: number,
-  hue: number,
-  contrast = 0,
-): { l: number; c: number; h: number } {
+/** The colour at a shade from 50 to 950. */
+function inner(shade: number, hue: number, contrast = 0): { l: number; c: number; h: number } {
   const own = plainAt(shade, hue);
   const k = Math.min(1, Math.max(0, contrast));
   if (!(k > 0)) return own;
@@ -73,6 +70,9 @@ export function epicyclesAt(
   }
   return plainAt(s, hue);
 }
+
+/** The colour (OKLCH) at a shade from 0 (white) to 1000 (black) and a hue in degrees; `contrast` 0 … 1 (default 0). */
+export const epicyclesAt = withEnds(inner);
 
 /** The scale at a hue, one colour per Tailwind shade. */
 export const epicyclesCurve = (hue: number, contrast = 0) =>

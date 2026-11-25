@@ -68,7 +68,7 @@ twlchHue(280, { epicycles: true });
 twlch("#3b82f6", { hct: true });
 twlch("#3b82f6", { epicycles: true, contrast: 1 }); // contrast 0 … 1, see below
 
-epicyclesAt(425, 280); // { l, c, h } in OKLCH: any shade 50–950, any hue
+epicyclesAt(425, 280); // { l, c, h } in OKLCH: any shade 0–1000, any hue
 fourierAt(425, 280);
 hctAt(425, 280);
 epicyclesAt(425, 280, 1); // third argument: contrast
@@ -97,7 +97,8 @@ Refit with `pnpm fit:fourier` (`--digits` sets the written precision, default 4;
 ```ts
 const scale = twlch("#3b82f6");
 
-// Any shade between 50 and 950, not only the eleven Tailwind has:
+// Any shade between 0 (white) and 1000 (black), not only the eleven Tailwind has:
+// (below 50 and above 950 the scale bends smoothly to white / black)
 // (a monotone cubic through the swatches; in `fourier` / `epicycles` sets, the fitted function itself)
 scale.shade(550).hex;
 scale.shade(425); // { shade: 425, l, c, h, hex }

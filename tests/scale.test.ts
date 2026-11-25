@@ -75,7 +75,8 @@ test("shade(n) reads in-between shades off the scale", () => {
   expect(mid.l).toBeLessThan(r.shade(500).l);
   expect(mid.l).toBeGreaterThan(r.shade(600).l);
   expect(new Color(mid.hex).inGamut("srgb")).toBe(true);
-  expect(() => r.shade(1000)).toThrow(RangeError);
+  expect(() => r.shade(1001)).toThrow(RangeError);
+  expect(() => r.shade(-1)).toThrow(RangeError);
 });
 
 const TOL = 1e-6; // search noise, far below the 3 decimals anyone would copy

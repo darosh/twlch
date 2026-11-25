@@ -25,12 +25,12 @@
     <main id="content" class="min-w-0 flex-1 overflow-y-auto">
       <div class="mx-auto flex max-w-5xl flex-col gap-16 p-8">
         <Swatches />
-        <PlotSection kind="2d" title="Curves" blurb="Lightness, chroma and hue for every scale across the 11 shades." />
+        <PlotSection kind="2d" title="Curves" blurb="Lightness, chroma and hue for every scale across the 11 shades, with 0 (white), and 1000 (black) at the ends." />
         <PlotSection kind="3d" title="3D" blurb="The same curves in the color space. Drag to orbit; guides join each shade across scales (or each point to the neutral axis)." />
         <Usage />
       </div>
     </main>
-    <aside class="w-84 shrink-0 border-l bg-sidebar"><ScaleList /></aside>
+    <aside class="w-80 shrink-0 border-l bg-sidebar"><ScaleList /></aside>
   </div>
 </div>
 </Tooltip.Provider>

@@ -54,7 +54,13 @@ export const SPACES: Record<SpaceId, SpaceInfo> = {
 };
 
 /** `dense`: the scale sampled between the shades (12 points per step) where it is an exact function. */
-export type PlotFamily = Family & { hex: number[]; dense?: Family };
+export type PlotFamily = Family & {
+  hex: number[];
+  dense?: Family;
+  /** The same scale in OKLCH (whatever the plot space), for rendering its colours. */
+  oklch?: Family;
+  oklchDense?: Family;
+};
 
 /** Replace undefined hues (achromatic) by the nearest defined hue in the same family. */
 function fillHue(h: number[]): number[] {

@@ -99,7 +99,7 @@
               onpointerenter={(e) => show(e, s, i)}
               onpointerleave={hideSoon}
               onclick={() => copy(swatchValue(s, i, store.copyFormat))}
-            >{#if contrast}{tailwind.shades[i]}{#if labelContrast(parseInt(hx.slice(1), 16), i) < Number(threshold)}<svg class="absolute top-[1px] right-[2px] size-[1.12em]" viewBox="0 0 24 24" stroke="none" fill="currentColor" stroke-width="0"  aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>{/if}{/if}</button>
+            >{#if contrast}{tailwind.shades[i]}{#if labelContrast(parseInt(hx.slice(1), 16), tailwind.shades[i]) < Number(threshold)}<svg class="absolute top-[1px] right-[2px] size-[1.12em]" viewBox="0 0 24 24" stroke="none" fill="currentColor" stroke-width="0"  aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>{/if}{/if}</button>
           {/each}
         </div>
       </div>

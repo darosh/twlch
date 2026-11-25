@@ -1,6 +1,7 @@
 import Color from "colorjs.io";
 import { shades } from "./data.generated.ts";
 import type { Family } from "./data.ts";
+import { MAX_SHADE, MIN_SHADE, towardEnd } from "./ends.ts";
 import { linearXY, pchipXY } from "./pchip.ts";
 
 export type DatasetName = "chromatic" | "neutral";
@@ -34,7 +35,7 @@ export interface CurveSource {
   hues: readonly number[];
   /** The scale at hue `a`, one entry per shade; `contrast` 0 … 1 for sources that support it. */
   curve(a: number, contrast?: number): Lch[];
-  /** The colour at any shade from 50 to 950 and hue `a`: when given, `shade(n)` reads from it, not PCHIP. */
+  /** The colour at any shade from 0 to 1000 and hue `a`: when given, `shade(n)` reads from it, not PCHIP. */
   at?(shade: number, a: number, contrast?: number): Lch;
 }
 
@@ -68,7 +69,8 @@ export interface TwlchResult {
   /** The hue (degrees) of that closest point on the curve. */
   curveHue: number;
   /**
-   * The colour at any shade from 50 to 950, including in-between ones such as 550. Computed sets
+   * The colour at any shade from 0 (white) to 1000 (black), including in-between ones such as 550; below
+   * 50 and above 950 the scale runs in a straight line to white and black. Computed sets
    * (`fourier`, `epicycles`) read it straight from their function (unless `delta` is set); the others
    * run PCHIP through the swatches.
    */
@@ -229,7 +231,7 @@ export function createTwlch(
     return out.map((s, j) => toSwatch(shades[j], { ...s, c: s.c * (1 + delta) }));
   }
 
-  /** Curves through a finished scale, so any shade between 50 and 950 can be read off it. */
+  /** Curves through a finished scale, so any shade between 0 and 1000 can be read off it. */
   function shadeReader(swatches: Swatch[]): (n: number) => Swatch {
     const xs = swatches.map((s) => s.shade);
     const hs = swatches.map((s) => s.h);
@@ -244,9 +246,13 @@ export function createTwlch(
     );
     const fh = interp(xs, hs);
     return (n) => {
-      if (!(n >= xs[0] && n <= xs[xs.length - 1])) {
-        throw new RangeError(`shade must be between ${xs[0]} and ${xs[xs.length - 1]}`);
+      if (!(n >= MIN_SHADE && n <= MAX_SHADE)) {
+        throw new RangeError(`shade must be between ${MIN_SHADE} and ${MAX_SHADE}`);
       }
+      const k = swatches.length;
+      if (n < xs[0]) return toSwatch(n, towardEnd(n, swatches[0], swatches[1], swatches[2]));
+      if (n > xs[k - 1])
+        return toSwatch(n, towardEnd(n, swatches[k - 1], swatches[k - 2], swatches[k - 3]));
       const known = swatches.find((s) => s.shade === n);
       return known ?? toSwatch(n, { l: fl(n), c: Math.max(0, fc(n)), h: wrap360(fh(n)) });
     };
@@ -287,9 +293,13 @@ export function createTwlch(
     const at = source.at.bind(source);
     const [first, last] = [shades[0], shades[n - 1]];
     return (sh) => {
-      if (!(sh >= first && sh <= last)) {
-        throw new RangeError(`shade must be between ${first} and ${last}`);
+      if (!(sh >= MIN_SHADE && sh <= MAX_SHADE)) {
+        throw new RangeError(`shade must be between ${MIN_SHADE} and ${MAX_SHADE}`);
       }
+      // beyond 50 and 950 the scale runs to white and black, from the finished (bent) end swatches
+      if (sh < first) return toSwatch(sh, towardEnd(sh, swatches[0], swatches[1], swatches[2]));
+      if (sh > last)
+        return toSwatch(sh, towardEnd(sh, swatches[n - 1], swatches[n - 2], swatches[n - 3]));
       const known = swatches.find((s) => s.shade === sh);
       if (known) return known;
       const s = at(sh, a, contrast);

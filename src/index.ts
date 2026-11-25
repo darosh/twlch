@@ -14,6 +14,7 @@ export { pchip, pchipXY, linearXY } from "./pchip.ts";
 export { createTwlch } from "./scale.ts";
 export type { TwlchResult, Swatch, DatasetName, Interpolation, CurveSource } from "./scale.ts";
 export { tailwind } from "./data.ts";
+export { towardEnd } from "./ends.ts";
 export type { Family, TailwindData } from "./data.ts";
 export { fourierAt, fourierCurve, fourierHues, fourierSource } from "./calc.fourier.ts";
 export { epicyclesAt, epicyclesCurve, epicyclesHues, epicyclesSource } from "./calc.epicycles.ts";

@@ -1,7 +1,15 @@
 import Color from "colorjs.io";
 import { tailwind } from "@darosh/twlch";
 import type { Family } from "@darosh/twlch";
-import { epicyclesAt, fourierAt, hctAt, twlch, twlchAnchors, twlchHue } from "@darosh/twlch";
+import {
+  epicyclesAt,
+  fourierAt,
+  hctAt,
+  towardEnd,
+  twlch,
+  twlchAnchors,
+  twlchHue,
+} from "@darosh/twlch";
 import type { DatasetName, Generator, Interpolation, TwlchResult } from "@darosh/twlch";
 import { colorName, uniqueName } from "./custom.ts";
 import { oklchToHex } from "./color.ts";
@@ -113,13 +121,32 @@ export type Scale = {
    * lines (instead of PCHIP through the 11 shades). Only for scales that are exactly the function.
    */
   dense?: Family;
+  /** `dense` over the wide range (`WIDE_SHADES`, 0 … 1000), for the Curves plot. */
+  denseWide?: Family;
 };
+
+/** The shades of the Curves plot: Tailwind's, plus 0 and 25 towards white and 975 and 1000 towards black. */
+export const WIDE_SHADES = [0, 25, ...tailwind.shades, 975, 1000];
+/** A family of the 11 Tailwind shades extended to `WIDE_SHADES`: the ends run to white and black. */
+function widen(f: Family): Family {
+  const col = (i: number) => ({ l: f.l[i], c: f.c[i], h: f.h[i] });
+  const n = f.l.length;
+  const lo = [0, 25].map((s) => towardEnd(s, col(0), col(1), col(2)));
+  const hi = [975, 1000].map((s) => towardEnd(s, col(n - 1), col(n - 2), col(n - 3)));
+  const all = [...lo, ...f.l.map((l, i) => ({ l, c: f.c[i], h: f.h[i] })), ...hi];
+  return { name: f.name, l: all.map((s) => s.l), c: all.map((s) => s.c), h: all.map((s) => s.h) };
+}
 
 const DENSE = 12; // points per shade step, as the plots resample
 /** A scale of a computed set at `hue`, sampled between the shades from the model's own function. */
-function denseAt(generator: Generator, hue: number, name: string, contrast = 0): Family {
+function denseAt(
+  generator: Generator,
+  hue: number,
+  name: string,
+  contrast = 0,
+  shades: number[] = tailwind.shades,
+): Family {
   const at = { fourier: fourierAt, epicycles: epicyclesAt, hct: hctAt }[generator];
-  const shades = tailwind.shades;
   const l: number[] = [];
   const c: number[] = [];
   const h: number[] = [];
@@ -178,6 +205,10 @@ function fromResult(def: CustomDef, r: TwlchResult, dataset: Dataset, contrast =
     dense:
       generator && def.delta === 0 && (def.kind === "hue" || def.mode === "snap")
         ? denseAt(generator, r.hue, def.name, contrast)
+        : undefined,
+    denseWide:
+      generator && def.delta === 0 && (def.kind === "hue" || def.mode === "snap")
+        ? denseAt(generator, r.hue, def.name, contrast, WIDE_SHADES)
         : undefined,
   };
 }
@@ -245,6 +276,16 @@ class Store {
                 wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue),
                 f0.name,
                 gContrast,
+              )
+            : undefined,
+        denseWide:
+          generator && gDelta === 0
+            ? denseAt(
+                generator,
+                wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue),
+                f0.name,
+                gContrast,
+                WIDE_SHADES,
               )
             : undefined,
         hex: f.l.map((_, i) => hexOf(oklchToHex(f.l[i], f.c[i], f.h[i]))),
@@ -326,6 +367,23 @@ class Store {
     const idx = this.visible.flatMap((s, i) => (s.dense ? [i] : []));
     const dense = convertFamilies(
       idx.map((i) => this.visible[i].dense as Family),
+      this.spaceInfo,
+    );
+    idx.forEach((i, q) => (fams[i] = { ...fams[i], dense: dense[q] }));
+    return fams;
+  });
+  /** `plotFamilies` over `WIDE_SHADES` (0 … 1000), for the Curves plot. */
+  plotFamiliesWide = $derived.by<PlotFamily[]>(() => {
+    const wide = this.visible.map((s) => widen(s.family));
+    const fams = convertFamilies(wide, this.spaceInfo).map((f, i) => ({
+      ...f,
+      oklch: wide[i],
+      oklchDense: this.visible[i].denseWide,
+    }));
+    if (!this.smooth) return fams;
+    const idx = this.visible.flatMap((s, i) => (s.denseWide ? [i] : []));
+    const dense = convertFamilies(
+      idx.map((i) => this.visible[i].denseWide as Family),
       this.spaceInfo,
     );
     idx.forEach((i, q) => (fams[i] = { ...fams[i], dense: dense[q] }));

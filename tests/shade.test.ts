@@ -14,7 +14,8 @@ for (const [name, at] of [
     expect(s.l).toBeCloseTo(f.l, 9);
     expect(s.c).toBeCloseTo(f.c, 9);
     expect(r.shade(100)).toEqual(r.swatches[1]);
-    expect(() => r.shade(40)).toThrow(RangeError);
+    expect(() => r.shade(-1)).toThrow(RangeError);
+    expect(() => r.shade(1001)).toThrow(RangeError);
   });
 
   test(`${name}: match bends in-between shades continuously through the anchor`, () => {

@@ -2,7 +2,7 @@ import { pchip } from "@darosh/twlch";
 import { Application, Container, Graphics, Text } from "pixi.js";
 import type { TextStyleOptions } from "pixi.js";
 import type { Family } from "@darosh/twlch";
-import { fmt, labelContrast, niceMax } from "./color.ts";
+import { fmt, labelContrast, niceMax, oklchToHex } from "./color.ts";
 import { hexOfNum, PALETTES } from "./palette.ts";
 import type { Theme } from "./palette.ts";
 import type { PlotFamily, SpaceInfo } from "./spaces.ts";
@@ -31,10 +31,16 @@ export type PlotOptions = {
    * is on) the guide curves follow these exact values instead of a PCHIP through the families.
    */
   ring: PlotFamily[] | null;
+  /** 2D only: the scale shown in the per-pixel strip when none is hovered (else the first). */
+  focus?: string | null;
 };
 
 const CHANNELS: { key: PanelKey }[] = [{ key: "l" }, { key: "c" }, { key: "h" }, { key: "k" }];
-const MARGIN = { left: 52, right: 20, top: 22, bottom: 26, gap: 30 };
+// bottom: room for the axis labels and the per-pixel strip (STRIP.top below the last panel, STRIP.h high)
+const STRIP = { top: 30, h: 20 };
+const MARGIN = { left: 52, right: 20, top: 22, bottom: STRIP.top + STRIP.h + 8, gap: 30 };
+/** Shade labels not written on the x axis (their grid lines stay). */
+const UNLABELED = new Set([25, 975]);
 
 /** Unwrap a hue series so consecutive values never jump by more than 180°. */
 function unwrap(h: number[]): number[] {
@@ -54,6 +60,9 @@ const MAX_CONTRAST = 21;
 const WCAG_TICKS = [3, 4.5, 7];
 const SAMPLES = 12;
 const X_MAX = 1000;
+/** The swatch range: shades outside it (0, 25, 975, 1000) are drawn as curve only, without dots. */
+const DOT_MIN = 50;
+const DOT_MAX = 950;
 /** Smallest chroma axis maximum (OKLCH units), so datasets are comparable at the same scale. */
 export const C_MIN = 0.4;
 
@@ -62,14 +71,14 @@ export function seriesOf(f: Family, key: Channel): number[] {
   return key === "h" ? unwrap(f.h) : f[key];
 }
 
-/** WCAG contrast of each swatch against its label colour (see labelContrast). */
-export function contrastSeries(f: PlotFamily): number[] {
-  return f.hex.map((hx, i) => labelContrast(hx, i));
+/** WCAG contrast of each swatch against its label colour (see labelContrast); `shades` are the shade values of the swatches. */
+export function contrastSeries(f: PlotFamily, shades: number[]): number[] {
+  return f.hex.map((hx, i) => labelContrast(hx, shades[i]));
 }
 
 /** The values plotted in a panel for a family. */
-function panelSeries(f: PlotFamily, key: PanelKey): number[] {
-  return key === "k" ? contrastSeries(f) : seriesOf(f, key);
+function panelSeries(f: PlotFamily, key: PanelKey, shades: number[]): number[] {
+  return key === "k" ? contrastSeries(f, shades) : seriesOf(f, key);
 }
 
 /** The densely sampled series of a family that is an exact function (see PlotFamily.dense), if any. */
@@ -130,6 +139,8 @@ export class CurvePlot {
   private pool: Graphics[] = [];
   private entries: Entry[] = [];
   private hl = new Graphics(); // overlay for the hovered curve
+  private strip = new Graphics(); // every pixel of the focused scale, shade 0 … 1000
+  private stripCache = new Map<string, number[]>();
   private readout = new Container();
   private readoutBg = new Graphics();
   private readoutText = new Text({
@@ -173,7 +184,7 @@ export class CurvePlot {
         host.appendChild(this.app.canvas);
         this.readout.addChild(this.readoutBg, this.readoutText);
         this.readout.visible = false;
-        this.root.addChild(this.grid, this.labels, this.curves, this.hl, this.readout);
+        this.root.addChild(this.grid, this.labels, this.curves, this.hl, this.strip, this.readout);
         this.app.stage.addChild(this.root);
         this.app.stage.eventMode = "none";
         this.app.renderer.on("resize", () => {
@@ -256,6 +267,10 @@ export class CurvePlot {
     const lo = Math.min(Math.max(Math.floor(i), 0), sh.length - 2);
     return sh[lo] + (i - lo) * (sh[lo + 1] - sh[lo]);
   }
+  private hasDot(i: number) {
+    const s = this.opts.shades[i];
+    return s >= DOT_MIN && s <= DOT_MAX;
+  }
   /** x of a fractional shade index: the axis is proportional to the shade value, 0 to 1000. */
   private px(p: Panel, i: number) {
     return this.pxShade(p, this.shadeAt(i));
@@ -274,6 +289,7 @@ export class CurvePlot {
     this.grid.clear();
     this.entries = [];
     this.readoutKey = "";
+    this.stripCache.clear();
     const pal = PALETTES[this.opts.theme];
     this.readoutText.style.fill = pal.readoutText;
     const labelStyle: TextStyleOptions = {
@@ -309,7 +325,7 @@ export class CurvePlot {
       this.opts.shades.forEach((s) => {
         const x = this.pxShade(p, s);
         grid.moveTo(x, p.y0).lineTo(x, p.y1).stroke({ width: 1, color: pal.gridV });
-        if (p === last) {
+        if (p === last && !UNLABELED.has(s)) {
           const t = new Text({ text: String(s), style: labelStyle });
           t.anchor.set(0.5, 0);
           t.position.set(x, p.y1 + 6);
@@ -319,7 +335,7 @@ export class CurvePlot {
       const title = new Text({
         text:
           p.key === "k"
-            ? "Contrast (WCAG: 3 UI/large AA · 4.5 text AA · 7 text AAA; black on 50–500, white on 600–950)"
+            ? "Contrast (WCAG: 3 UI/large AA · 4.5 text AA · 7 text AAA; black on 0–500, white on 600–1000)"
             : this.opts.space.titles[p.key],
         style: { ...labelStyle, fill: pal.label },
       });
@@ -345,14 +361,16 @@ export class CurvePlot {
       const g = this.pool[i];
       const lines: number[][] = [];
       for (const p of this.panels) {
-        const vals = panelSeries(f, p.key);
+        const vals = panelSeries(f, p.key, this.opts.shades);
         const poly: number[] = [];
         sampleCurve(vals, this.opts.smooth, p.key === "k" ? undefined : denseOf(f, p.key)).forEach(
           ({ t, v }) => poly.push(this.px(p, t), this.py(p, v)),
         );
         lines.push(poly);
         g.poly(poly, false).stroke({ width: 1.5, color, join: "round" });
-        vals.forEach((v, i) => g.circle(this.px(p, i), this.py(p, v), 2.2).fill(color));
+        vals.forEach((v, i) => {
+          if (this.hasDot(i)) g.circle(this.px(p, i), this.py(p, v), 2.2).fill(color);
+        });
       }
       this.entries.push({ name: f.name, color, g, lines });
     }
@@ -394,12 +412,67 @@ export class CurvePlot {
       this.panels.forEach((p, pi) => {
         this.hl.poly(e.lines[pi], false).stroke({ width: 3, color: e.color, join: "round" });
         const f = this.opts.families.find((x) => x.name === e.name)!;
-        panelSeries(f, p.key).forEach((v, i) =>
-          this.hl.circle(this.px(p, i), this.py(p, v), 3.5).fill(e.color),
-        );
+        panelSeries(f, p.key, this.opts.shades).forEach((v, i) => {
+          if (this.hasDot(i)) this.hl.circle(this.px(p, i), this.py(p, v), 3.5).fill(e.color);
+        });
       });
     }
+    this.drawStrip(hover ?? this.opts.focus ?? null);
     this.updateReadout(hover);
+  }
+
+  /** Fractional shade index of a shade value: the inverse of `shadeAt`. */
+  private indexAt(shade: number) {
+    const sh = this.opts.shades;
+    let lo = 0;
+    while (lo < sh.length - 2 && shade > sh[lo + 1]) lo++;
+    return lo + (shade - sh[lo]) / (sh[lo + 1] - sh[lo]);
+  }
+
+  /** The colour of a scale at every pixel column of the plot, shade 0 … 1000 (from its OKLCH values). */
+  private stripColors(f: PlotFamily): number[] {
+    const hit = this.stripCache.get(f.name);
+    if (hit) return hit;
+    const p = this.panels[0];
+    const src = this.opts.smooth && f.oklchDense ? f.oklchDense : f.oklch;
+    const out: number[] = [];
+    if (src) {
+      const dense = src === f.oklchDense;
+      const at = (vals: number[]) => {
+        if (!this.opts.smooth) {
+          return (i: number) => {
+            const k = Math.min(vals.length - 2, Math.max(0, Math.floor(i)));
+            return vals[k] + (vals[k + 1] - vals[k]) * (i - k);
+          };
+        }
+        const f1 = pchip(vals);
+        return (i: number) => f1(dense ? i * SAMPLES : i);
+      };
+      const [fl, fc, fh] = [at(src.l), at(src.c), at(unwrap(src.h))];
+      const w = Math.round(p.x1 - p.x0);
+      for (let x = 0; x < w; x++) {
+        const i = this.indexAt(((x + 0.5) / w) * X_MAX);
+        out.push(oklchToHex(fl(i), Math.max(0, fc(i)), fh(i)));
+      }
+    }
+    this.stripCache.set(f.name, out);
+    return out;
+  }
+
+  private drawStrip(name: string | null) {
+    const p = this.panels[this.panels.length - 1];
+    const f = this.opts.families.find((x) => x.name === name) ?? this.opts.families[0];
+    this.strip.clear();
+    if (!p || !f) return;
+    const y = p.y1 + STRIP.top;
+    const cols = this.stripColors(f);
+    // runs of equal colour become one rectangle
+    for (let x = 0; x < cols.length;) {
+      let e = x + 1;
+      while (e < cols.length && cols[e] === cols[x]) e++;
+      this.strip.rect(p.x0 + x, y, e - x, STRIP.h).fill(cols[x]);
+      x = e;
+    }
   }
 
   private updateReadout(hover: string | null) {
@@ -419,7 +492,7 @@ export class CurvePlot {
     if (key !== this.readoutKey) {
       this.readoutKey = key;
       const s = this.opts.space;
-      this.readoutText.text = `${f.name} ${this.opts.shades[k]}\n${s.short.l} ${fmt(f.l[k], this.panels[0].max)}  ${s.short.c} ${fmt(f.c[k], this.panels[1].max)}  ${s.short.h} ${f.h[k].toFixed(1)}  contrast ${contrastSeries(f)[k].toFixed(2)}`;
+      this.readoutText.text = `${f.name} ${this.opts.shades[k]}\n${s.short.l} ${fmt(f.l[k], this.panels[0].max)}  ${s.short.c} ${fmt(f.c[k], this.panels[1].max)}  ${s.short.h} ${f.h[k].toFixed(1)}  contrast ${contrastSeries(f, this.opts.shades)[k].toFixed(2)}`;
       this.readoutText.position.set(6, 5);
       this.readoutBg
         .clear()

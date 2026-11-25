@@ -1,14 +1,18 @@
 # Changelog
 
-## Unreleased
+## [0.6.0](../../releases/tag/v0.6.0) - 2026-11-25
+
+Changes since [v0.5.0](../../releases/tag/v0.5.0).
 
 ### Library (`@darosh/twlch`)
 
+- full shade range 0 … 1000 for every method: `scale.shade(n)`, `fourierAt`, `epicyclesAt` and `hctAt` accept 0 (white) to 1000 (black); below 50 and above 950 the colour bends smoothly in OKLCH from the 50 / 950 colour to white / black, continuing the slope arriving at 50 / 950 (lightness monotone, chroma to 0, hue kept). The fitted values are unchanged, nothing was regenerated. `shade()` now throws outside 0 … 1000 (was 50 … 950). New export `towardEnd`
 - added `contrast` (0 … 1) to the `epicycles` set (`twlch`, `twlchHue`, `epicyclesAt(shade, hue, contrast)`, `epicyclesCurve(hue, contrast)`): moves each colour along its own scale curve towards the HCT tone ladder; 0 (default) skips the tone computation entirely, 1 is the former `et` set
 - removed the `et` set (`et: true`, `etAt`, `etCurve`, `etHues`, `etSource`, `@darosh/twlch/et`, `twlch-et` browser builds): use `epicycles: true, contrast: 1`, the same colours
 
 ### Demo app
 
+- the **Curves** plot shows 0 (white), 25, 975 and 1000 (black) besides the 11 shades (dots only on 50–950), and a 20px strip under it (no title) that renders the hovered (else selected, else first) scale at every pixel from shade 0 to 1000
 - added a per-scale **Contrast fix** (0–100%) and a global **Contrast fix shift** (−100 to +100%, added to each scale's own and kept within 0–100%), epicycles dataset only; both in share links (older links still load); replaced the `et` dataset by it. Old share links to `et` open the default dataset
 
 ## Demo app only - 2026-11-25
