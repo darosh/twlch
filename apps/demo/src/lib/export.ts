@@ -56,9 +56,27 @@ export function asJson(scales: Scale[], format: Format): string {
   return JSON.stringify(out, null, 2);
 }
 
+/** The `twlch()` / `twlchHue()` calls that regenerate each scale, under one import. */
+export function asCode(scales: Scale[], format: Format): string {
+  const calls = scales.map((s) => ({ s, code: s.code }));
+  const used = ["twlch", "twlchHue"].filter((fn) =>
+    calls.some((c) => c.code?.startsWith(fn + "(")),
+  );
+  const body = calls.map(({ s, code }) =>
+    code
+      ? `const ${ident(s.name)} = ${code};`
+      : `const ${ident(s.name)} = [${tailwind.shades.map((_, i) => `'${swatchValue(s, i, format)}'`).join(", ")}];`,
+  );
+  return [
+    ...(used.length ? [`import { ${used.join(", ")} } from "@darosh/twlch";\n`] : []),
+    ...body,
+  ].join("\n");
+}
+
 export const EXPORTERS = [
   { label: "As text", fn: asText },
   { label: "As JS arrays", fn: asJs },
   { label: "As CSS variables (Tailwind)", fn: asCss },
   { label: "As JSON", fn: asJson },
+  { label: "As twlch() code", fn: asCode },
 ];

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tailwind } from "@darosh/twlch";
   import Color from "colorjs.io";
-  import CopyIcon from "@lucide/svelte/icons/copy";
   import TrashIcon from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
   import * as Field from "$lib/components/ui/field";
@@ -153,9 +152,9 @@
     </p>
   {:else if !def}
     <div class="flex flex-col gap-3">
-      <div>
+      <div class="flex items-baseline justify-between gap-2">
         <div class="font-semibold">{scale.name}</div>
-        <div class="text-xs text-muted-foreground">Tailwind {tailwind.tailwind} · hue {scale.hue.toFixed(0)}°</div>
+        <div class="tnum text-xs text-muted-foreground">{scale.hue}°</div>
       </div>
       <div class="flex flex-col gap-0.5">
         {#each scale.hex as hx, i}
@@ -166,9 +165,12 @@
           </button>
         {/each}
       </div>
-      <Button variant="secondary" onclick={() => store.duplicate(scale)}>
-        <CopyIcon data-icon="inline-start" /> Duplicate as editable
-      </Button>
+      <div class="flex gap-2">
+        <CopyMenu scales={[scale]} label="Copy this scale" text="Copy" />
+        <Button variant="secondary" class="flex-1" onclick={() => store.duplicate(scale)}>
+          Duplicate as editable
+        </Button>
+      </div>
     </div>
   {:else}
     <Field.FieldGroup>
@@ -291,7 +293,7 @@
     {/if}
 
     <div class="flex gap-2">
-      <CopyMenu scales={[scale]} label="Copy this scale" text="Copy scale" />
+      <CopyMenu scales={[scale]} label="Copy this scale" text="Copy" />
       <Tip label="Delete scale">
         {#snippet children(tp)}
           <Button {...tp} variant="ghost" size="icon" aria-label="Delete scale" onclick={() => store.remove(def.id)}><TrashIcon /></Button>

@@ -99,6 +99,8 @@ export type Scale = {
   /** Shade-500 hue, used for sorting. */
   hue: number;
   result?: TwlchResult;
+  /** The library call that regenerates this scale, e.g. `twlch("#3b82f6", { delta: 0.2 })`. */
+  code?: string;
   /**
    * The scale read straight from the model's function at 12 points per shade step, for the smooth plot
    * lines (instead of PCHIP through the 11 shades). Only for scales that are exactly the function.
@@ -123,6 +125,25 @@ function denseAt(generator: Generator, hue: number, name: string): Family {
     h.push(s.h);
   }
   return { name, l, c, h };
+}
+
+const num = (n: number) => String(+n.toFixed(3));
+/** `twlch("#abc", { … })` / `twlchHue(210, { … })` source with the library defaults left out. */
+function callCode(fn: "twlch" | "twlchHue", arg: string | number, opts: Record<string, unknown>) {
+  const defaults: Record<string, unknown> = {
+    dataset: "chromatic",
+    interpolation: "smooth",
+    mode: "snap",
+    delta: 0,
+  };
+  const parts = Object.entries(opts)
+    .filter(([k, v]) => v !== undefined && v !== defaults[k])
+    .map(
+      ([k, v]) =>
+        `${k}: ${typeof v === "string" ? JSON.stringify(v) : typeof v === "number" ? num(v) : v}`,
+    );
+  const a = typeof arg === "number" ? num(arg) : JSON.stringify(arg);
+  return `${fn}(${a}${parts.length ? `, { ${parts.join(", ")} }` : ""})`;
 }
 
 const hexOf = (n: number) => "#" + n.toString(16).padStart(6, "0");
@@ -214,6 +235,13 @@ class Store {
             : undefined,
         hex: f.l.map((_, i) => hexOf(oklchToHex(f.l[i], f.c[i], f.h[i]))),
         hue: f.h[5],
+        // only a computed set is exactly twlchHue(); real Tailwind scales (with any global shift) export their values
+        code: generated
+          ? callCode("twlchHue", wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue), {
+              ...datasetOpts(this.dataset),
+              delta: Math.max(-0.99, gDelta),
+            })
+          : undefined,
       };
     });
     const own: Scale[] = [];
@@ -245,6 +273,14 @@ class Store {
               })
             : twlchHue(wrap360(def.hue + gHue), base);
         const scale = fromResult({ ...def, delta }, r, this.dataset);
+        scale.code =
+          def.kind === "color"
+            ? callCode("twlch", nudged(def.color, def.hueNudge + gHue), {
+                ...base,
+                mode: def.mode,
+                shade: def.shade ?? undefined,
+              })
+            : callCode("twlchHue", wrap360(def.hue + gHue), base);
         seen.set(def.id, { key, scale });
         own.push(scale);
       } catch {

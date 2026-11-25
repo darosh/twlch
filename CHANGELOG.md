@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Demo app only - 2026-11-25
 
 ### Demo app
 
@@ -8,6 +8,9 @@
 - added global **Hue shift / nudge** (±60°) and **Chroma δ** shifts that apply on top of every scale's own values, so the scales keep their settings and the final values are computed from both: custom colour scales add it to their hue nudge, hue scales to their hue, and the generated stock sets (`fourier`, `epicycles`, `hct`, `et`) resample the model at the shifted hue; `chromatic` and `neutral` stock scales, which are real data, are rotated / chroma-scaled instead
 - added global Fit, shade and interpolation controls that set every custom scale and show "Mixed" when the scales differ; all global controls are always shown and disabled when they don't apply
 - added the global shifts to share links (older links still load)
+- added an **As twlch() code** copy format: the `twlch()` / `twlchHue()` calls (with the options used, global shifts included) that regenerate each scale; real Tailwind scales export their values as an array instead
+- added the copy menu to the stock scale panel, so stock scales can be copied in every format with the global shifts applied
+- shortened the panel buttons to **Copy** and **Duplicate as editable** (no icon), and replaced the stock panel's Tailwind version line with the unrounded hue next to the scale name
 
 ## [0.5.0](../../releases/tag/v0.5.0) - 2026-11-24
 
