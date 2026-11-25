@@ -175,7 +175,7 @@ function callCode(fn: "twlch" | "twlchHue", arg: string | number, opts: Record<s
     .filter(([k, v]) => v !== undefined && v !== defaults[k])
     .map(
       ([k, v]) =>
-        `${k}: ${typeof v === "string" ? JSON.stringify(v) : typeof v === "number" ? num(v) : v}`,
+        `${k}: ${typeof v === "string" ? JSON.stringify(v) : typeof v === "number" ? num(v) : String(v)}`,
     );
   const a = typeof arg === "number" ? num(arg) : JSON.stringify(arg);
   return `${fn}(${a}${parts.length ? `, { ${parts.join(", ")} }` : ""})`;
