@@ -114,6 +114,17 @@
       </Field.Field>
 
       <Field.Field>
+        <div class="flex items-baseline justify-between">
+          <Field.FieldLabel>Contrast fix shift</Field.FieldLabel>
+          <button class="tnum text-xs text-muted-foreground hover:text-foreground" onclick={() => (store.global.contrast = 0)} title="Reset">
+            {sign(store.global.contrast)}{(store.global.contrast * 100).toFixed(0)}%
+          </button>
+        </div>
+        <Slider type="single" min={-1} max={1} step={0.01} disabled={store.dataset !== "epicycles"} value={store.global.contrast} onValueChange={(v) => (store.global.contrast = v)} ondblclick={() => (store.global.contrast = 0)} />
+        <Field.FieldDescription>Added to each scale's own contrast fix, then kept within 0–100%. Epicycles dataset only. Double-click to reset.</Field.FieldDescription>
+      </Field.Field>
+
+      <Field.Field>
         <Field.FieldLabel>Fit</Field.FieldLabel>
         <ToggleGroup.Root type="single" variant="outline" size="sm" class="w-full" disabled={!colorDefs.length} bind:value={() => (gMode === "mixed" ? "" : (gMode ?? "")), (v) => v && store.setAll({ mode: v as "snap" | "match" })}>
           <ToggleGroup.Item value="snap" class="flex-1">snap</ToggleGroup.Item>
@@ -264,6 +275,17 @@
         </div>
         <Slider type="single" min={-0.6} max={0.6} step={0.01} value={def.delta} onValueChange={(v) => store.update(def.id, { delta: v })} ondblclick={() => store.update(def.id, { delta: 0 })} />
         <Field.FieldDescription>Chroma relative to the matched curve. 0 is an exact match. Double-click the slider to reset.</Field.FieldDescription>
+      </Field.Field>
+
+      <Field.Field>
+        <div class="flex items-baseline justify-between">
+          <Field.FieldLabel>Contrast fix</Field.FieldLabel>
+          <button class="tnum text-xs text-muted-foreground hover:text-foreground" onclick={() => store.update(def.id, { contrast: 0 })} title="Reset">
+            {(def.contrast * 100).toFixed(0)}%
+          </button>
+        </div>
+        <Slider type="single" min={0} max={1} step={0.01} disabled={store.dataset !== "epicycles"} value={def.contrast} onValueChange={(v) => store.update(def.id, { contrast: v })} ondblclick={() => store.update(def.id, { contrast: 0 })} />
+        <Field.FieldDescription>Epicycles dataset only. Moves each colour along the scale curve to the HCT tone ladder, so every hue has the same tone (and contrast) at a shade. Double-click to reset.</Field.FieldDescription>
       </Field.Field>
     </Field.FieldGroup>
 

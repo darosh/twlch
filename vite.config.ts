@@ -45,7 +45,6 @@ export default defineConfig({
         "src/index-fourier.ts",
         "src/index-epicycles.ts",
         "src/index-hct.ts",
-        "src/index-et.ts",
         "src/index-browser.ts",
       ],
       unbundle: true,
@@ -61,7 +60,6 @@ export default defineConfig({
     ...browserBuilds("twlch-fourier", "src/index-fourier.ts", "twlchFourier"),
     ...browserBuilds("twlch-epicycles", "src/index-epicycles.ts", "twlchEpicycles"),
     ...browserBuilds("twlch-hct", "src/index-hct.ts", "twlchHct"),
-    ...browserBuilds("twlch-et", "src/index-et.ts", "twlchEt"),
   ],
   fmt: {
     ignorePatterns: [

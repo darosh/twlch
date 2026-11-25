@@ -4,7 +4,7 @@ import type Color from "colorjs.io";
 import { createTwlch, toLch } from "./model.ts";
 import type { CurveSource, Interpolation, TwlchOptions, TwlchResult } from "./model.ts";
 
-type Options = Pick<TwlchOptions, "mode" | "delta" | "shade" | "interpolation">;
+type Options = Pick<TwlchOptions, "mode" | "delta" | "shade" | "interpolation" | "contrast">;
 
 export function standalone(source: CurveSource) {
   const models = new Map<Interpolation, ReturnType<typeof createTwlch>>();
@@ -19,8 +19,11 @@ export function standalone(source: CurveSource) {
     twlch: (color: string | Color, opts: Options = {}): TwlchResult =>
       modelFor(opts.interpolation).run(toLch(color), opts),
     /** Generate the scale at a hue on the wheel (the shade-500 hue). */
-    twlchHue: (hue: number, opts: Pick<Options, "delta" | "interpolation"> = {}): TwlchResult =>
-      modelFor(opts.interpolation).fromHue(hue, opts.delta ?? 0),
+    twlchHue: (
+      hue: number,
+      opts: Pick<Options, "delta" | "interpolation" | "contrast"> = {},
+    ): TwlchResult =>
+      modelFor(opts.interpolation).fromHue(hue, opts.delta ?? 0, opts.contrast ?? 0),
     /** Shade-500 hues of the Tailwind families the model was fitted to, sorted. */
     twlchAnchors: (interp?: Interpolation): number[] => modelFor(interp).hues,
   };

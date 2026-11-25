@@ -45,10 +45,14 @@ export function twlch(
 /** Generate the scale at a hue on the wheel (the shade-500 hue), without needing a colour. */
 export function twlchHue(
   hue: number,
-  opts: Pick<TwlchOptions, "dataset" | "delta" | "interpolation"> = {},
+  opts: Pick<TwlchOptions, "dataset" | "delta" | "interpolation" | "contrast"> = {},
   source?: CurveSource,
 ): TwlchResult {
-  return modelFor(opts.dataset, opts.interpolation, source).fromHue(hue, opts.delta ?? 0);
+  return modelFor(opts.dataset, opts.interpolation, source).fromHue(
+    hue,
+    opts.delta ?? 0,
+    opts.contrast ?? 0,
+  );
 }
 
 /** Shade-500 hues of the dataset's families, sorted: the anchors that bulk-adding interpolates between. */

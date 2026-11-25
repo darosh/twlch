@@ -1,6 +1,6 @@
 # twlch
 
-Tailwind scales interpolation. `twlch()` builds a 50–950 color scale from any color by interpolating Tailwind's hand-tuned OKLCH scales across the hue wheel, so a new scale has the same shape as a real Tailwind one. The scales can also be computed from fitted functions of shade and hue (`fourier`, `epicycles`, `hct`, `et`).
+Tailwind scales interpolation. `twlch()` builds a 50–950 color scale from any color by interpolating Tailwind's hand-tuned OKLCH scales across the hue wheel, so a new scale has the same shape as a real Tailwind one. The scales can also be computed from fitted functions of shade and hue (`fourier`, `epicycles`, `hct`).
 
 **Demo:** https://darosh.github.io/twlch/
 
@@ -49,31 +49,29 @@ The `<script>` build (`dist/browser/twlch.global.min.js`, about 10 kB gzipped) e
 | `twlch.bundle.module.min.js`           | yes                | 93.36 kB | 37.70 kB |
 | `twlch-fourier.global.min.js`          | no                 | 14.72 kB | 7.22 kB  |
 | `twlch-fourier.bundle.module.min.js`   | yes                | 96.42 kB | 39.51 kB |
-| `twlch-epicycles.global.min.js`        | no                 | 7.48 kB  | 3.77 kB  |
-| `twlch-epicycles.bundle.module.min.js` | yes                | 89.17 kB | 36.07 kB |
+| `twlch-epicycles.global.min.js`        | no                 | 9.71 kB  | 4.73 kB  |
+| `twlch-epicycles.bundle.module.min.js` | yes                | 91.47 kB | 36.79 kB |
 | `twlch-hct.global.min.js`              | no                 | 9.89 kB  | 4.87 kB  |
 | `twlch-hct.bundle.module.min.js`       | yes                | 91.74 kB | 36.91 kB |
-| `twlch-et.global.min.js`               | no                 | 9.50 kB  | 4.64 kB  |
-| `twlch-et.bundle.module.min.js`        | yes                | 91.27 kB | 36.70 kB |
 
 With a bundler, keep using `import { twlch } from "@darosh/twlch"`; colorjs.io is then shared with your app.
 
-### Computed scales (`fourier`, `epicycles`, `hct`, `et`)
+### Computed scales (`fourier`, `epicycles`, `hct`)
 
-Instead of blending the 17 Tailwind families, the scale can be computed from a fitted model of the whole palette, a plain function of shade and hue. Pass `fourier: true`, `epicycles: true`, `hct: true` or `et: true`:
+Instead of blending the 17 Tailwind families, the scale can be computed from a fitted model of the whole palette, a plain function of shade and hue. Pass `fourier: true`, `epicycles: true`, or `hct: true`:
 
 ```ts
-import { twlch, twlchHue, epicyclesAt, fourierAt, hctAt, etAt } from "@darosh/twlch";
+import { twlch, twlchHue, epicyclesAt, fourierAt, hctAt } from "@darosh/twlch";
 
 twlch("#3b82f6", { fourier: true });
 twlchHue(280, { epicycles: true });
 twlch("#3b82f6", { hct: true });
-twlch("#3b82f6", { et: true });
+twlch("#3b82f6", { epicycles: true, contrast: 1 }); // contrast 0 … 1, see below
 
 epicyclesAt(425, 280); // { l, c, h } in OKLCH: any shade 50–950, any hue
 fourierAt(425, 280);
 hctAt(425, 280);
-etAt(425, 280);
+epicyclesAt(425, 280, 1); // third argument: contrast
 ```
 
 |                   | numbers | mean ΔE | max ΔE | what it is                                                                                                                                         |
@@ -81,7 +79,6 @@ etAt(425, 280);
 | `fourier: true`   | ~890    | 0.02    | 0.06   | Fourier series in hue (sums of cos/sin) whose coefficients are smooth functions of shade, plus a chroma bump and residuals                         |
 | `epicycles: true` | ~210    | 0.9     | 2.6    | a few shade patterns, each carried around the hue wheel by a handful of rotating circles (epicycles); each pattern a function of shade             |
 | `hct: true`       | ~30     | 3.9     | 12.4   | a Material-style tone ladder in HCT: a tone and a chroma ceiling per shade, the HCT hue as a smooth offset of the OKLCH hue; limited to Display P3 |
-| `et: true`        | ~220    | 3.5     | 12.5   | epicycles, shifted along its own curve to the HCT tone ladder: every hue has the same tone (CIE L*), so the same contrast, at a shade              |
 
 ΔE is the OKLab distance ×100 at the 17 Tailwind hues and the 11 shades. The Tailwind lightness is hand-tuned and too jagged for a short formula, so a smaller model costs visible error.
 
@@ -89,11 +86,11 @@ Both are generated as plain code with shade as a real parameter: `fourierAt(shad
 
 `hct` is not a close fit and is not meant to be: HCT holds hue and chroma constant along a scale, which Tailwind's hand-tuned scales do not, and it stays inside Display P3. It is the way to get a tone-based scale that still reads as a Tailwind one (`pnpm fit:hct` refits it and compares a single chroma ceiling, one per shade, and a hard against a soft gamut clip).
 
-`et` keeps every colour on the epicycle model's own scale curve and picks the point of it closest to the HCT tone ladder (`hctTones`, shared with `hct`): where the curve crosses the tone of the shade, i.e. the colour of a slightly lighter or darker shade of the same scale. Hue and chroma are therefore the epicycle model's, not altered, and not limited to Display P3 (OKLCH is not gamut-mapped, only `hex`). Shades 100–900 sit exactly on the ladder; at 50 and 950 the curve can end before reaching it (up to ~3 tones off, 16 of 187 swatches). Tailwind's own L* spreads by up to ~8 between hues at shades 400–600, which is where most of the ΔE to Tailwind comes from.
+`contrast` (0 … 1, `epicycles` only; the default 0 skips it) keeps every colour on the epicycle model's own scale curve and moves it towards the HCT tone ladder (`hctTones`, shared with `hct`): the wanted CIE L* tone is the colour's own tone plus `contrast` × (ladder tone − own tone), and the colour is the point of the curve where it crosses that tone, i.e. the colour of a slightly lighter or darker shade of the same scale. Hue and chroma are therefore the epicycle model's, not altered, and not limited to Display P3 (OKLCH is not gamut-mapped, only `hex`). At 1 every hue has the same tone, so the same contrast ratio, at a shade: shades 100–900 sit exactly on the ladder; at 50 and 950 the curve can end before reaching it (up to ~3 tones off, 16 of 187 swatches). It is about 3.5 ΔE from Tailwind on average, most of it Tailwind's own L* spread of up to ~8 between hues at shades 400–600. `twlch`, `twlchHue`, `epicyclesAt` and `epicyclesCurve` take it; the other sets ignore it.
 
 Refit with `pnpm fit:fourier` (`--digits` sets the written precision, default 4; `--shadeDeg` and `--shadeRidge` trade exactness at the 11 shades against smoothness between them) or `pnpm fit:epicycles` (a greedy search then a genetic algorithm choose the circles).
 
-`@darosh/twlch/fourier`, `@darosh/twlch/epicycles`, `@darosh/twlch/hct` and `@darosh/twlch/et` are single-model entries with no Tailwind data tables; `dist/browser/twlch-fourier.global.min.js` (global `twlchFourier`), `dist/browser/twlch-epicycles.global.min.js` (global `twlchEpicycles`) `dist/browser/twlch-hct.global.min.js` (global `twlchHct`) and `dist/browser/twlch-et.global.min.js` (global `twlchEt`) are their `<script>` builds. The `dist/browser/*` builds contain neither model.
+`@darosh/twlch/fourier`, `@darosh/twlch/epicycles`, and `@darosh/twlch/hct` are single-model entries with no Tailwind data tables; `dist/browser/twlch-fourier.global.min.js` (global `twlchFourier`), `dist/browser/twlch-epicycles.global.min.js` (global `twlchEpicycles`) and `dist/browser/twlch-hct.global.min.js` (global `twlchHct`) are their `<script>` builds. The `dist/browser/*` builds contain neither model.
 
 ### Custom shades
 

@@ -1,3 +1,6 @@
+import Color from "colorjs.io";
+import { hctTones } from "../src/calc.hct.generated.ts";
+import { epicyclesAt as plainAt } from "../src/calc.epicycles.generated.ts";
 import { tailwind } from "../src/data.ts";
 import { expect, test } from "vite-plus/test";
 import * as standalone from "../src/index-epicycles.ts";
@@ -66,4 +69,70 @@ test("epicyclesAt takes shade as a parameter, continuous between the Tailwind sh
       expect(m).toBeGreaterThan(b);
     }
   }
+});
+
+const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+/** CIE L* of an OKLCH colour from its D65 luminance (the T of HCT). */
+const tone = (s: { l: number; c: number; h: number }) => {
+  const y = new Color("oklch", [s.l, s.c, s.h]).to("xyz-d65").coords[1] ?? 0;
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (y * 24389) / 27;
+};
+
+test("contrast 0 is the plain model", () => {
+  for (const hue of [0, 90, 200, 300])
+    for (const shade of [50, 425, 500, 950]) {
+      expect(epicyclesAt(shade, hue)).toEqual(plainAt(shade, hue));
+      expect(epicyclesAt(shade, hue, 0)).toEqual(plainAt(shade, hue));
+    }
+});
+
+test("contrast 1: every hue sits on the HCT tone ladder, up to the ends of the curve", () => {
+  for (let hue = 0; hue < 360; hue += 20)
+    SHADES.forEach((shade, i) => {
+      const miss = Math.abs(tone(epicyclesAt(shade, hue, 1)) - hctTones[i]);
+      // shades 50 and 950 can be off where the curve ends before reaching the tone
+      expect(miss).toBeLessThan(i === 0 || i === 10 ? 3.5 : 0.02);
+    });
+});
+
+test("contrast colours are points of the epicycle curve, and the tone moves towards the ladder", () => {
+  for (const hue of [10, 150, 260, 340]) {
+    SHADES.slice(1, 10).forEach((shade, j) => {
+      const own = tone(plainAt(shade, hue));
+      const ladder = hctTones[j + 1];
+      let prev = Math.abs(own - ladder);
+      for (const k of [0.25, 0.5, 0.75, 1]) {
+        const e = epicyclesAt(shade, hue, k);
+        let best = Infinity;
+        for (let s = 50; s <= 950; s += 0.5) {
+          const p = plainAt(s, hue);
+          best = Math.min(best, Math.hypot(p.l - e.l, p.c - e.c, (p.h - e.h) * 0.002));
+        }
+        expect(best).toBeLessThan(1e-3);
+        const miss = Math.abs(tone(e) - ladder);
+        expect(miss).toBeLessThanOrEqual(prev + 1e-6);
+        prev = miss;
+      }
+    });
+  }
+});
+
+test("contrast option: scales stay ordered, 0 changes nothing, others ignore it", () => {
+  const plain = twlchHue(200, { epicycles: true });
+  expect(twlchHue(200, { epicycles: true, contrast: 0 }).swatches).toEqual(plain.swatches);
+  for (const contrast of [0.3, 1]) {
+    const r = twlchHue(25, { epicycles: true, contrast });
+    expect(r.swatches).toHaveLength(11);
+    r.swatches.forEach((s, i) => i && expect(s.l).toBeLessThan(r.swatches[i - 1].l));
+    expect(r.shade(425).l).toBeLessThan(r.shade(400).l);
+    expect(r.shade(425).l).toBeGreaterThan(r.shade(500).l);
+  }
+  const c = twlch("#3b82f6", { epicycles: true, contrast: 1 });
+  expect(c.swatches[5].hex).toBe(c.shade(500).hex);
+  expect(standalone.twlchHue(25, { contrast: 1 }).swatches).toEqual(
+    twlchHue(25, { epicycles: true, contrast: 1 }).swatches,
+  );
+  expect(twlchHue(25, { hct: true, contrast: 1 }).swatches).toEqual(
+    twlchHue(25, { hct: true }).swatches,
+  );
 });

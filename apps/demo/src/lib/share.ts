@@ -18,8 +18,16 @@ function toRow(d: CustomSpec): Row {
     d.name,
   ];
   return d.kind === "color"
-    ? [...head, d.color.replace(/^#/, ""), d.mode === "match" ? 1 : 0, d.delta, d.shade, d.hueNudge]
-    : [...head, d.hue, d.delta, d.bulk ? 1 : 0];
+    ? [
+        ...head,
+        d.color.replace(/^#/, ""),
+        d.mode === "match" ? 1 : 0,
+        d.delta,
+        d.shade,
+        d.hueNudge,
+        d.contrast,
+      ]
+    : [...head, d.hue, d.delta, d.bulk ? 1 : 0, d.contrast];
 }
 
 function fromRow(r: Row): CustomSpec {
@@ -40,9 +48,17 @@ function fromRow(r: Row): CustomSpec {
       delta: Number(r[7]),
       shade: r[8] === null ? null : Number(r[8]),
       hueNudge: r[9] === undefined || r[9] === null ? 0 : Number(r[9]),
+      contrast: Number(r[10] ?? 0) || 0,
     };
   }
-  return { ...base, kind: "hue", hue: Number(r[5]), delta: Number(r[6]), bulk: r[7] === 1 };
+  return {
+    ...base,
+    kind: "hue",
+    hue: Number(r[5]),
+    delta: Number(r[6]),
+    contrast: Number(r[8] ?? 0) || 0,
+    bulk: r[7] === 1,
+  };
 }
 
 const b64 = {
@@ -70,7 +86,7 @@ export async function encodeState(s: SharedState): Promise<string> {
     FORMATS.indexOf(s.copyFormat),
     SPACE_IDS.indexOf(s.space),
     s.custom.map(toRow),
-    [s.global.hue, s.global.delta],
+    [s.global.hue, s.global.delta, s.global.contrast],
   ]);
   const bytes = new TextEncoder().encode(json);
   if (typeof CompressionStream === "undefined") return "p" + b64.enc(bytes);
@@ -86,7 +102,7 @@ export async function decodeState(text: string): Promise<SharedState> {
     number,
     number,
     Row[],
-    [number, number]?,
+    [number, number, number?]?,
   ];
   const state: SharedState = {
     // tolerate out-of-range values (older links) by falling back to defaults
@@ -94,7 +110,11 @@ export async function decodeState(text: string): Promise<SharedState> {
     filter: FILTERS[f] ?? FILTERS[0],
     copyFormat: FORMATS[m] ?? FORMATS[0],
     space: SPACE_IDS[sp] ?? SPACE_IDS[0],
-    global: { hue: Number(g?.[0] ?? 0) || 0, delta: Number(g?.[1] ?? 0) || 0 },
+    global: {
+      hue: Number(g?.[0] ?? 0) || 0,
+      delta: Number(g?.[1] ?? 0) || 0,
+      contrast: Number(g?.[2] ?? 0) || 0,
+    },
     custom: rows.map(fromRow),
   };
   return state;

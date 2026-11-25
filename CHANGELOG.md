@@ -1,11 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Library (`@darosh/twlch`)
+
+- added `contrast` (0 … 1) to the `epicycles` set (`twlch`, `twlchHue`, `epicyclesAt(shade, hue, contrast)`, `epicyclesCurve(hue, contrast)`): moves each colour along its own scale curve towards the HCT tone ladder; 0 (default) skips the tone computation entirely, 1 is the former `et` set
+- removed the `et` set (`et: true`, `etAt`, `etCurve`, `etHues`, `etSource`, `@darosh/twlch/et`, `twlch-et` browser builds): use `epicycles: true, contrast: 1`, the same colours
+
+### Demo app
+
+- added a per-scale **Contrast fix** (0–100%) and a global **Contrast fix shift** (−100 to +100%, added to each scale's own and kept within 0–100%), epicycles dataset only; both in share links (older links still load); replaced the `et` dataset by it. Old share links to `et` open the default dataset
+
 ## Demo app only - 2026-11-25
 
 ### Demo app
 
 - split the edit panel into **Selected** (the previous form) and **Global** tabs
-- added global **Hue shift / nudge** (±60°) and **Chroma δ** shifts that apply on top of every scale's own values, so the scales keep their settings and the final values are computed from both: custom colour scales add it to their hue nudge, hue scales to their hue, and the generated stock sets (`fourier`, `epicycles`, `hct`, `et`) resample the model at the shifted hue; `chromatic` and `neutral` stock scales, which are real data, are rotated / chroma-scaled instead
+- added global **Hue shift / nudge** (±60°) and **Chroma δ** shifts that apply on top of every scale's own values, so the scales keep their settings and the final values are computed from both: custom colour scales add it to their hue nudge, hue scales to their hue, and the generated stock sets (`fourier`, `epicycles`, `hct`) resample the model at the shifted hue; `chromatic` and `neutral` stock scales, which are real data, are rotated / chroma-scaled instead
 - added global Fit, shade and interpolation controls that set every custom scale and show "Mixed" when the scales differ; all global controls are always shown and disabled when they don't apply
 - added the global shifts to share links (older links still load)
 - added an **As twlch() code** copy format: the `twlch()` / `twlchHue()` calls (with the options used, global shifts included) that regenerate each scale; real Tailwind scales export their values as an array instead

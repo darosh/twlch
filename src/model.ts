@@ -21,16 +21,21 @@ export interface TwlchOptions {
   shade?: number;
   /** "smooth" blends neighbouring families with monotone cubics (default); "linear" uses straight lines. */
   interpolation?: Interpolation;
+  /**
+   * 0 … 1: how far each colour moves along its scale curve to the HCT tone ladder, so every hue has the
+   * same tone (and contrast) at a shade. Only for the `epicycles` set; 0 (default) leaves the model as it is.
+   */
+  contrast?: number;
 }
 
 /** A closed-form scale generator that stands in for the interpolated families (see formula.ts). */
 export interface CurveSource {
   /** Shade-500 hues the generator was fitted to, sorted. */
   hues: readonly number[];
-  /** The scale at hue `a`, one entry per shade. */
-  curve(a: number): Lch[];
+  /** The scale at hue `a`, one entry per shade; `contrast` 0 … 1 for sources that support it. */
+  curve(a: number, contrast?: number): Lch[];
   /** The colour at any shade from 50 to 950 and hue `a`: when given, `shade(n)` reads from it, not PCHIP. */
-  at?(shade: number, a: number): Lch;
+  at?(shade: number, a: number, contrast?: number): Lch;
 }
 
 export interface Swatch {
@@ -129,9 +134,9 @@ export function createTwlch(
   }
 
   /** The dataset scale at hue `a`, before any bending. */
-  const curve = (a: number): Lch[] =>
+  const curve = (a: number, contrast = 0): Lch[] =>
     source
-      ? source.curve(a)
+      ? source.curve(a, contrast)
       : shades.map((_, i) => ({ l: L[i](a), c: Math.max(0, C[i](a)), h: wrap360(a + D[i](a)) }));
 
   const dist = (p: Lch, q: Lch) => {
@@ -276,6 +281,7 @@ export function createTwlch(
     a: number,
     delta: number,
     bend?: (pos: number, s: Lch) => Lch,
+    contrast = 0,
   ): (n: number) => Swatch {
     if (!source?.at || delta !== 0) return shadeReader(swatches);
     const at = source.at.bind(source);
@@ -286,15 +292,16 @@ export function createTwlch(
       }
       const known = swatches.find((s) => s.shade === sh);
       if (known) return known;
-      const s = at(sh, a);
+      const s = at(sh, a, contrast);
       return toSwatch(sh, bend ? bend(shadePos(sh), s) : s);
     };
   }
 
   function run(input: Lch, opts: TwlchOptions = {}): TwlchResult {
-    const { mode = "snap", delta = 0, shade } = opts;
+    const { mode = "snap", delta = 0, shade, contrast = 0 } = opts;
+    // the colour is placed on the model's own curve, then the scale is drawn with the contrast
     const { a, i, d: curveD, pos } = locate(input, shade);
-    const base = curve(a);
+    const base = curve(a, contrast);
     const d = dist(input, base[i]); // at the anchor label itself
 
     let out: Lch[];
@@ -326,14 +333,15 @@ export function createTwlch(
       curveError: curveD,
       curveShade: shadeAt(pos),
       curveHue: hueAtPos(base, pos),
-      shade: functionReader(swatches, a, delta, bend),
+      shade: functionReader(swatches, a, delta, bend, contrast),
     };
   }
 
   /** The dataset scale at a given shade-500 hue, with chroma scaled by (1 + delta). */
-  function fromHue(hue: number, delta = 0): TwlchResult {
+  function fromHue(hue: number, delta = 0, contrast = 0): TwlchResult {
     const a = wrap360(hue);
-    const swatches = finish(curve(a), delta);
+    const scale = curve(a, contrast);
+    const swatches = finish(scale, delta);
     return {
       swatches,
       hue: a,
@@ -342,8 +350,8 @@ export function createTwlch(
       error: 0,
       curveError: 0,
       curveShade: shades[mid],
-      curveHue: wrap360(curve(a)[mid].h),
-      shade: functionReader(swatches, a, delta),
+      curveHue: wrap360(scale[mid].h),
+      shade: functionReader(swatches, a, delta, undefined, contrast),
     };
   }
 

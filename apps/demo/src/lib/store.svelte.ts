@@ -1,29 +1,31 @@
 import Color from "colorjs.io";
 import { tailwind } from "@darosh/twlch";
 import type { Family } from "@darosh/twlch";
-import { epicyclesAt, etAt, fourierAt, hctAt, twlch, twlchAnchors, twlchHue } from "@darosh/twlch";
+import { epicyclesAt, fourierAt, hctAt, twlch, twlchAnchors, twlchHue } from "@darosh/twlch";
 import type { DatasetName, Generator, Interpolation, TwlchResult } from "@darosh/twlch";
 import { colorName, uniqueName } from "./custom.ts";
 import { oklchToHex } from "./color.ts";
 import { SPACES, convertFamilies } from "./spaces.ts";
 import type { PlotFamily, SpaceId } from "./spaces.ts";
 
-/** Datasets in the UI. "fourier", "epicycles", "hct" and "et" are dummy ones: the chromatic scales computed by a fitted model. */
+/** Datasets in the UI. "fourier", "epicycles" and "hct" are dummy ones: the chromatic scales computed by a fitted model. */
 export type Dataset = DatasetName | Generator;
-export const DATASETS: Dataset[] = ["chromatic", "neutral", "fourier", "epicycles", "hct", "et"];
+export const DATASETS: Dataset[] = ["chromatic", "neutral", "fourier", "epicycles", "hct"];
 /** The library's dataset and (optional) generator behind a UI dataset. */
 export const libDataset = (d: Dataset): { dataset: DatasetName; generator?: Generator } =>
-  d === "fourier" || d === "epicycles" || d === "hct" || d === "et"
+  d === "fourier" || d === "epicycles" || d === "hct"
     ? { dataset: "chromatic", generator: d }
     : { dataset: d };
-const isGenerated = (d: Dataset) =>
-  d === "fourier" || d === "epicycles" || d === "hct" || d === "et";
+const isGenerated = (d: Dataset) => d === "fourier" || d === "epicycles" || d === "hct";
+/** The global contrast reaches only the epicycles set (see `contrast` in the library). */
+const contrastOf = (d: Dataset, own: number, shift: number) =>
+  d === "epicycles" ? Math.min(1, Math.max(0, own + shift)) : 0;
 /** Custom scales are shared by the chromatic and computed datasets; neutral keeps its own. */
 const poolOf = (d: Dataset) => (d === "neutral" ? "neutral" : "chromatic");
 /** Library options that select a dataset. */
-const datasetOpts = (d: Dataset) => {
+const datasetOpts = (d: Dataset, contrast = 0) => {
   const { dataset, generator } = libDataset(d);
-  return generator ? { dataset, [generator]: true } : { dataset };
+  return generator ? { dataset, [generator]: true, contrast } : { dataset };
 };
 
 /** The colour with its OKLCH hue turned by `deg` degrees (unclipped, so nothing is gamut-rounded). */
@@ -45,6 +47,8 @@ export type CustomDef = DefBase &
         color: string;
         mode: "snap" | "match";
         delta: number;
+        /** 0 … 1 contrast fix (epicycles dataset only). */
+        contrast: number;
         shade: number | null;
         /** Degrees added to the colour's OKLCH hue before it is fitted (manual compensation). */
         hueNudge: number;
@@ -56,6 +60,7 @@ export type CustomDef = DefBase &
         autoName: boolean;
         hue: number;
         delta: number;
+        contrast: number;
         bulk: boolean;
       }
   );
@@ -80,12 +85,14 @@ export type SharedState = {
 
 /** Relative shifts applied on top of every scale (stock and custom); the scales' own values stay untouched. */
 export type GlobalShift = {
+  /** -1 … 1, added to every scale's contrast fix (tone ladder), which is then kept within 0 … 1; epicycles dataset only. */
+  contrast: number;
   /** Degrees added to every scale's OKLCH hue. */
   hue: number;
   /** Added to every scale's chroma δ (chroma × (1 + δ)). */
   delta: number;
 };
-export const NO_SHIFT: GlobalShift = { hue: 0, delta: 0 };
+export const NO_SHIFT: GlobalShift = { hue: 0, delta: 0, contrast: 0 };
 
 const wrap360 = (a: number) => ((a % 360) + 360) % 360;
 
@@ -110,8 +117,8 @@ export type Scale = {
 
 const DENSE = 12; // points per shade step, as the plots resample
 /** A scale of a computed set at `hue`, sampled between the shades from the model's own function. */
-function denseAt(generator: Generator, hue: number, name: string): Family {
-  const at = { fourier: fourierAt, epicycles: epicyclesAt, hct: hctAt, et: etAt }[generator];
+function denseAt(generator: Generator, hue: number, name: string, contrast = 0): Family {
+  const at = { fourier: fourierAt, epicycles: epicyclesAt, hct: hctAt }[generator];
   const shades = tailwind.shades;
   const l: number[] = [];
   const c: number[] = [];
@@ -119,7 +126,7 @@ function denseAt(generator: Generator, hue: number, name: string): Family {
   for (let k = 0; k <= (shades.length - 1) * DENSE; k++) {
     const pos = k / DENSE;
     const lo = Math.min(Math.floor(pos), shades.length - 2);
-    const s = at(shades[lo] + (pos - lo) * (shades[lo + 1] - shades[lo]), hue);
+    const s = at(shades[lo] + (pos - lo) * (shades[lo + 1] - shades[lo]), hue, contrast);
     l.push(s.l);
     c.push(s.c);
     h.push(s.h);
@@ -135,6 +142,7 @@ function callCode(fn: "twlch" | "twlchHue", arg: string | number, opts: Record<s
     interpolation: "smooth",
     mode: "snap",
     delta: 0,
+    contrast: 0,
   };
   const parts = Object.entries(opts)
     .filter(([k, v]) => v !== undefined && v !== defaults[k])
@@ -150,7 +158,7 @@ const hexOf = (n: number) => "#" + n.toString(16).padStart(6, "0");
 let counter = 0;
 const nextId = () => `c${++counter}`;
 
-function fromResult(def: CustomDef, r: TwlchResult, dataset: Dataset): Scale {
+function fromResult(def: CustomDef, r: TwlchResult, dataset: Dataset, contrast = 0): Scale {
   const { generator } = libDataset(dataset);
   const family: Family = {
     name: def.name,
@@ -169,7 +177,7 @@ function fromResult(def: CustomDef, r: TwlchResult, dataset: Dataset): Scale {
     // exactly the function only when nothing bends or scales it: a hue, or a colour snapped to a scale
     dense:
       generator && def.delta === 0 && (def.kind === "hue" || def.mode === "snap")
-        ? denseAt(generator, r.hue, def.name)
+        ? denseAt(generator, r.hue, def.name, contrast)
         : undefined,
   };
 }
@@ -193,14 +201,15 @@ class Store {
   /** All scales sorted around the hue wheel. */
   scales = $derived.by<Scale[]>(() => {
     const { hue: gHue, delta: gDelta } = this.global;
+    const gContrast = contrastOf(this.dataset, 0, this.global.contrast);
     const generated = isGenerated(this.dataset);
     const { generator } = libDataset(this.dataset);
-    // fourier / epicycles / hct / et: the model evaluated at each chromatic family's hue, to compare against the real ones.
+    // fourier / epicycles / hct: the model evaluated at each chromatic family's hue, to compare against the real ones.
     // The global shift moves the hue the model is sampled at (so L, C and the hue drift follow), and δ goes through the model.
     const source: Family[] = generated
       ? tailwind.chromatic.map((f): Family => {
           const r = twlchHue(wrap360(f.h[5] + gHue), {
-            ...datasetOpts(this.dataset),
+            ...datasetOpts(this.dataset, gContrast),
             delta: Math.max(-0.99, gDelta),
           });
           return {
@@ -231,14 +240,19 @@ class Store {
         // the model's smooth function is exact only without a chroma scale
         dense:
           generator && gDelta === 0
-            ? denseAt(generator, wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue), f0.name)
+            ? denseAt(
+                generator,
+                wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue),
+                f0.name,
+                gContrast,
+              )
             : undefined,
         hex: f.l.map((_, i) => hexOf(oklchToHex(f.l[i], f.c[i], f.h[i]))),
         hue: f.h[5],
         // only a computed set is exactly twlchHue(); real Tailwind scales (with any global shift) export their values
         code: generated
           ? callCode("twlchHue", wrap360((hueOf.get(f0.name) ?? f0.h[5]) + gHue), {
-              ...datasetOpts(this.dataset),
+              ...datasetOpts(this.dataset, gContrast),
               delta: Math.max(-0.99, gDelta),
             })
           : undefined,
@@ -249,7 +263,7 @@ class Store {
     const seen = new Map<string, { key: string; scale: Scale }>();
     for (const def of this.custom) {
       if (poolOf(def.dataset) !== poolOf(this.dataset)) continue; // chromatic and computed datasets share their custom scales
-      const key = this.dataset + JSON.stringify(def) + "|" + gHue + "|" + gDelta;
+      const key = this.dataset + JSON.stringify(def) + "|" + gHue + "|" + gDelta + "|" + gContrast;
       const hit = this.memo.get(def.id);
       if (hit && hit.key === key) {
         seen.set(def.id, hit);
@@ -259,8 +273,9 @@ class Store {
       try {
         // final values = the scale's own plus the global shift
         const delta = Math.max(-0.99, def.delta + gDelta);
+        const contrast = contrastOf(this.dataset, def.contrast, this.global.contrast);
         const base = {
-          ...datasetOpts(this.dataset),
+          ...datasetOpts(this.dataset, contrast),
           delta,
           interpolation: def.interpolation,
         };
@@ -272,7 +287,7 @@ class Store {
                 shade: def.shade ?? undefined,
               })
             : twlchHue(wrap360(def.hue + gHue), base);
-        const scale = fromResult({ ...def, delta }, r, this.dataset);
+        const scale = fromResult({ ...def, delta }, r, this.dataset, contrast);
         scale.code =
           def.kind === "color"
             ? callCode("twlch", nudged(def.color, def.hueNudge + gHue), {
@@ -316,10 +331,10 @@ class Store {
     idx.forEach((i, q) => (fams[i] = { ...fams[i], dense: dense[q] }));
     return fams;
   });
-  /** For fourier / epicycles / hct / et: the model sampled every 2° of hue, so smooth 3D guides use its exact values. */
+  /** For fourier / epicycles / hct: the model sampled every 2° of hue, so smooth 3D guides use its exact values. */
   ringFamilies = $derived.by<PlotFamily[] | null>(() => {
     if (!isGenerated(this.dataset)) return null;
-    const opts = datasetOpts(this.dataset);
+    const opts = datasetOpts(this.dataset, contrastOf(this.dataset, 0, this.global.contrast));
     const sampled: Family[] = [];
     for (let a = 0; a < 360; a += 2) {
       const r = twlchHue(a, opts);
@@ -357,6 +372,7 @@ class Store {
       color,
       mode: "snap",
       delta: 0,
+      contrast: 0,
       shade: null,
       hueNudge: 0,
     };
@@ -375,6 +391,7 @@ class Store {
       autoName: true,
       hue,
       delta: 0,
+      contrast: 0,
       bulk,
     };
     this.custom = [...this.custom, def];
@@ -407,6 +424,7 @@ class Store {
           autoName: true,
           hue,
           delta: 0,
+          contrast: 0,
           bulk: true,
         });
       }
