@@ -1,8 +1,6 @@
 <script lang="ts">
-// TODO COPY COLOR
 import { twlchHue, chromaticHues, type Swatch, shades } from '@darosh/twlch'
 import Worker from './ColorPicker.worker.ts?worker'
-import { parse, sRGB, to } from 'colorjs.io/fn'
 import { callCode, type Scale } from '$lib/store.svelte.ts'
 import { colorName } from '$lib/custom.ts'
 import { copy } from '$lib/copy.ts'
@@ -237,15 +235,13 @@ $effect(() => {
     const delta = 2 * (x / canvasChroma.width - .5) * (chromaRange / 100)
     const scale = twlchHue(h, { epicycles: true, delta, contrast: contrast / 100 })
     const s = scale.shade(shade)
-    const parsed = parse(s.hex)
-    const rgb = to(parsed, sRGB)
 
     for (let y = 0; y < canvasChroma.height; y++) {
       let p = (x + y * canvasChroma.width) * 4
 
-      d[p++] = Math.round(rgb.coords[0]! * 255)
-      d[p++] = Math.round(rgb.coords[1]! * 255)
-      d[p++] = Math.round(rgb.coords[2]! * 255)
+      d[p++] = Math.round(s.color.srgb[0]! * 255)
+      d[p++] = Math.round(s.color.srgb[1]! * 255)
+      d[p++] = Math.round(s.color.srgb[2]! * 255)
       d[p++] = 255
     }
   }
@@ -278,15 +274,13 @@ $effect(() => {
     const contrast = x / (canvasContrast.width - 1)
     const scale = twlchHue(h, { epicycles: true, delta: delta / 100, contrast })
     const s = scale.shade(shade)
-    const parsed = parse(s.hex)
-    const rgb = to(parsed, sRGB)
 
     for (let y = 0; y < canvasContrast.height; y++) {
       let p = (x + y * canvasContrast.width) * 4
 
-      d[p++] = Math.round(rgb.coords[0]! * 255)
-      d[p++] = Math.round(rgb.coords[1]! * 255)
-      d[p++] = Math.round(rgb.coords[2]! * 255)
+      d[p++] = Math.round(s.color.srgb[0]! * 255)
+      d[p++] = Math.round(s.color.srgb[1]! * 255)
+      d[p++] = Math.round(s.color.srgb[2]! * 255)
       d[p++] = 255
     }
   }

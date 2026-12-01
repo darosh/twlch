@@ -36,3 +36,4 @@ dist-ssr
 .claude/skills/
 .agents/skills/
 *.tgz
+.vitest/

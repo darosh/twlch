@@ -47,6 +47,7 @@ export interface Swatch {
   h: number;
   /** sRGB hex, gamut-mapped from the OKLCH values above. */
   hex: string;
+  color: Color;
 }
 
 export interface TwlchResult {
@@ -219,11 +220,13 @@ export function createTwlch(
     const l = Math.min(1, Math.max(0, s.l));
     const c = Math.max(0, s.c);
     const h = wrap360(s.h);
-    const hex = new Color("oklch", [l, c, h])
-      .toGamut({ space: "srgb", method: "css" })
-      .to("srgb")
+    const color = new Color("oklch", [l, c, h]);
+    const hex = color
+      // TODO: did we really need this?
+      // .toGamut({ space: "srgb", method: "css" })
+      // .to("srgb")
       .toString({ format: "hex" });
-    return { shade, l, c, h, hex };
+    return { shade, l, c, h, hex, color };
   }
 
   /** Gamut-map to sRGB and format, scaling every shade's chroma by (1 + delta). */
@@ -333,9 +336,17 @@ export function createTwlch(
       out = base.map((s, j) => bend!(j, s));
       out[i] = { ...input };
     }
-    const swatches = finish(out, delta);
+
+    let _swatches: Swatch[] | null = null;
+    let _shade: ((n: number) => Swatch) | null = null;
+
     return {
-      swatches,
+      get swatches() {
+        if (_swatches === null) {
+          _swatches = finish(out, delta);
+        }
+        return _swatches;
+      },
       hue: a,
       anchorShade: shades[i],
       matchDelta,
@@ -343,7 +354,12 @@ export function createTwlch(
       curveError: curveD,
       curveShade: shadeAt(pos),
       curveHue: hueAtPos(base, pos),
-      shade: functionReader(swatches, a, delta, bend, contrast),
+      get shade() {
+        if (_shade === null) {
+          _shade = functionReader(this.swatches, a, delta, bend, contrast);
+        }
+        return _shade;
+      },
     };
   }
 
@@ -351,9 +367,15 @@ export function createTwlch(
   function fromHue(hue: number, delta = 0, contrast = 0): TwlchResult {
     const a = wrap360(hue);
     const scale = curve(a, contrast);
-    const swatches = finish(scale, delta);
+    let _swatches: Swatch[] | null = null;
+    let _shade: ((n: number) => Swatch) | null = null;
     return {
-      swatches,
+      get swatches() {
+        if (_swatches === null) {
+          _swatches = finish(scale, delta);
+        }
+        return _swatches;
+      },
       hue: a,
       anchorShade: shades[mid],
       matchDelta: 0,
@@ -361,7 +383,12 @@ export function createTwlch(
       curveError: 0,
       curveShade: shades[mid],
       curveHue: wrap360(scale[mid].h),
-      shade: functionReader(swatches, a, delta, undefined, contrast),
+      get shade() {
+        if (_shade === null) {
+          _shade = functionReader(this.swatches, a, delta, undefined, contrast);
+        }
+        return _shade;
+      },
     };
   }
 

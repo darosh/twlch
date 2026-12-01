@@ -136,3 +136,25 @@ test("contrast option: scales stay ordered, 0 changes nothing, others ignore it"
     twlchHue(25, { hct: true }).swatches,
   );
 });
+
+test("direct epicycles vs complete", () => {
+  // TODO complete should not be 4.7x slower!!!
+  console.time("direct");
+  const ds = performance.now();
+  const direct = epicyclesAt(10, 20, 0);
+  const d = performance.now() - ds;
+  console.timeEnd("direct");
+  console.time("complete");
+  const cs = performance.now();
+  const complete = twlchHue(20, { epicycles: true, delta: -0.5 }).shade(10);
+  const c = performance.now() - cs;
+  console.timeEnd("complete");
+  console.log(direct);
+  console.log(complete);
+
+  console.log(`direct:complete ratio 1:${c / d}`);
+
+  expect(direct.l).toBe(complete.l);
+  expect(direct.c * (1 + -0.5)).toBe(complete.c);
+  expect(direct.h).toBe(complete.h);
+});
