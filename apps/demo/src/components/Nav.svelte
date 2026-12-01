@@ -8,6 +8,7 @@
     { id: "swatches", label: "Swatches" },
     { id: "curves", label: "Curves" },
     { id: "model", label: "3D" },
+    { id: "color-picker", label: "Picker" },
     { id: "usage", label: "Usage" },
   ];
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });

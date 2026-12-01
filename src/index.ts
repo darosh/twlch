@@ -16,6 +16,7 @@ export type { TwlchResult, Swatch, DatasetName, Interpolation, CurveSource } fro
 export { tailwind } from "./data.ts";
 export { towardEnd } from "./ends.ts";
 export type { Family, TailwindData } from "./data.ts";
+export { chromaticHues, shades } from "./data.generated.ts";
 export { fourierAt, fourierCurve, fourierHues, fourierSource } from "./calc.fourier.ts";
 export { epicyclesAt, epicyclesCurve, epicyclesHues, epicyclesSource } from "./calc.epicycles.ts";
 export { hctAt, hctCurve, hctHue, hctHues, hctSource } from "./calc.hct.ts";

@@ -163,7 +163,11 @@ function denseAt(
 
 const num = (n: number) => String(+n.toFixed(3));
 /** `twlch("#abc", { … })` / `twlchHue(210, { … })` source with the library defaults left out. */
-function callCode(fn: "twlch" | "twlchHue", arg: string | number, opts: Record<string, unknown>) {
+export function callCode(
+  fn: "twlch" | "twlchHue",
+  arg: string | number,
+  opts: Record<string, unknown>,
+) {
   const defaults: Record<string, unknown> = {
     dataset: "chromatic",
     interpolation: "smooth",
@@ -356,7 +360,6 @@ class Store {
 
   selected = $derived(this.scales.find((s) => s.id === this.selectedId) ?? null);
   selectedDef = $derived(this.custom.find((d) => d.id === this.selectedId) ?? null);
-
   plotFamilies = $derived.by<PlotFamily[]>(() => {
     const fams = convertFamilies(
       this.visible.map((s) => s.family),
