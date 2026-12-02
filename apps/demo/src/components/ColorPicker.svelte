@@ -329,6 +329,8 @@ $effect(() => {
   })
 })
 
+const HUE_CLICK_PRECISION = 10
+
 function clickHandler ({ offsetX, offsetY }: MouseEvent) {
   if (pickerShape === 'wheel') {
 
@@ -345,9 +347,9 @@ function clickHandler ({ offsetX, offsetY }: MouseEvent) {
     }
 
     shade = dark ? s : (1_000 - s)
-    h = Math.round(((angle + 90 + 360) % 360) * 1_000) / 1_000
+    h = Math.round(((angle + 90 + 360) % 360) * HUE_CLICK_PRECISION) / HUE_CLICK_PRECISION
   } else if (pickerShape === 'rectangle') {
-    h = Math.round((360 * offsetX / canvasWidth) * 1_000) / 1_000
+    h = Math.round((360 * offsetX / canvasWidth) * HUE_CLICK_PRECISION) / HUE_CLICK_PRECISION
     shade = Math.round(offsetY / canvasHeight * 1_000)
   }
 }
@@ -361,12 +363,17 @@ function shadeHandler (item: Swatch) {
   shade = item.shade
 }
 
+
+const CHROMA_CLICK_PRECISION = 10
+
 function chromaHandler ({ offsetX }: MouseEvent) {
-  delta = Math.round(2 * ((offsetX / width) - .5) * chromaRange * 1_000) / 1_000
+  delta = Math.round(2 * ((offsetX / width) - .5) * chromaRange * CHROMA_CLICK_PRECISION) / CHROMA_CLICK_PRECISION
 }
 
+const CONTRAST_CLICK_PRECISION = 10
+
 function contrastHandler ({ offsetX }: MouseEvent) {
-  contrast = Math.round((offsetX / width) * 100 * 1_000) / 1_000
+  contrast = Math.round((offsetX / width) * 100 * CONTRAST_CLICK_PRECISION) / CONTRAST_CLICK_PRECISION
 }
 
 function copyHandler () {
