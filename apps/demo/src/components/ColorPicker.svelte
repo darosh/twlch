@@ -239,9 +239,11 @@ $effect(() => {
     for (let y = 0; y < canvasChroma.height; y++) {
       let p = (x + y * canvasChroma.width) * 4
 
-      d[p++] = Math.round(s.color.srgb[0]! * 255)
-      d[p++] = Math.round(s.color.srgb[1]! * 255)
-      d[p++] = Math.round(s.color.srgb[2]! * 255)
+      const rgb = s.rgb
+
+      d[p++] = rgb.r
+      d[p++] = rgb.g
+      d[p++] = rgb.b
       d[p++] = 255
     }
   }
@@ -278,9 +280,11 @@ $effect(() => {
     for (let y = 0; y < canvasContrast.height; y++) {
       let p = (x + y * canvasContrast.width) * 4
 
-      d[p++] = Math.round(s.color.srgb[0]! * 255)
-      d[p++] = Math.round(s.color.srgb[1]! * 255)
-      d[p++] = Math.round(s.color.srgb[2]! * 255)
+      const rgb = s.rgb
+
+      d[p++] = rgb.r
+      d[p++] = rgb.g
+      d[p++] = rgb.b
       d[p++] = 255
     }
   }
@@ -289,32 +293,40 @@ $effect(() => {
 })
 
 $effect(() => {
-  const tw = twlchHue(h, { epicycles: true, delta: delta / 100, contrast: contrast / 100 })
+  function getScale() {
+    const tw = twlchHue(h, { epicycles: true, delta: delta / 100, contrast: contrast / 100 })
 
-  const name = colorName(tw.shade(500).hex)
+    const name = colorName(tw.shade(500).hex)
 
-  const scale: Scale = {
-    id: 'scale',
-    name,
-    kind: 'color',
-    family: {
+    const scale: Scale = {
+      id: 'scale',
       name,
-      l: tw.swatches.map(({ l }) => l),
-      c: tw.swatches.map(({ c }) => c),
-      h: tw.swatches.map(({ h }) => h)
-    },
-    hex: tw.swatches.map(({ hex }) => hex),
-    hue: h,
-    code: callCode('twlch', h, {
-      dataset: 'epicycles',
-      interpolation: 'smooth',
-      mode: 'snap',
-      delta,
-      contrast,
-    })
+      kind: 'color',
+      family: {
+        name,
+        l: tw.swatches.map(({ l }) => l),
+        c: tw.swatches.map(({ c }) => c),
+        h: tw.swatches.map(({ h }) => h)
+      },
+      hex: tw.swatches.map(({ hex }) => hex),
+      hue: h,
+      code: callCode('twlch', h, {
+        dataset: 'epicycles',
+        interpolation: 'smooth',
+        mode: 'snap',
+        delta,
+        contrast,
+      })
+    }
+
+    return scale
   }
 
-  onchange(scale)
+  onchange({
+    get scales () {
+      return [getScale()]
+    }
+  })
 })
 
 function clickHandler ({ offsetX, offsetY }: MouseEvent) {
@@ -368,7 +380,7 @@ function copyHandler () {
   <div class="grid grid-cols-3 mt-2" style="grid-template-columns: {side}px {width}px {side}px; gap: {spacing}px">
     <div></div>
     <div class="relative" style="width: {width}px; height: {height}px;">
-      <canvas onclick={clickHandler} bind:this={canvas} class="absolute"
+      <canvas onmousedown={clickHandler} bind:this={canvas} class="absolute"
               style="left: {canvasLeft}px; top: {canvasTop}px; width: {canvasWidth}px; height: {canvasHeight}px;"></canvas>
       <div class="absolute pointer-events-none"
            style="border: 1px solid black; top: {selectedY}px; left: {selectedX}px; width: {btnSize}px; height: {btnSize}px; border-radius: 50%;"></div>

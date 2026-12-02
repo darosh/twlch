@@ -1,5 +1,20 @@
 import { epicyclesAt } from "@darosh/twlch";
 import Color from "colorjs.io";
+import type { Lch } from "../../../../src/model.ts";
+
+const _color = new Color("oklch", [0, 0, 0]);
+
+export function lch2rgb(lch: Lch) {
+  _color.l = lch.l;
+  _color.c = lch.c;
+  _color.h = lch.h;
+
+  return {
+    r: Math.round(_color.srgb[0]! * 255),
+    g: Math.round(_color.srgb[1]! * 255),
+    b: Math.round(_color.srgb[2]! * 255),
+  };
+}
 
 export function wheel(
   d: ImageDataArray,
@@ -36,12 +51,13 @@ export function wheel(
 
       // Map distance [0, maxRadius] to shade [0, 1000] (0 = white at center)
       const normalizedRadius = dark ? dist / maxRadius : 1 - dist / maxRadius;
-      const { l, c, h } = epicyclesAt(1_000 * normalizedRadius, hue, contrast);
-      const [r, g, b] = new Color("oklch", [l, c * (1 + delta), h]).srgb;
+      const lch = epicyclesAt(1_000 * normalizedRadius, hue, contrast);
+      lch.c *= 1 + delta;
+      const rgb = lch2rgb(lch);
 
-      d[p++] = Math.round(r! * 255);
-      d[p++] = Math.round(g! * 255);
-      d[p++] = Math.round(b! * 255);
+      d[p++] = rgb.r;
+      d[p++] = rgb.g;
+      d[p++] = rgb.b;
       d[p++] = 255;
     }
   }
@@ -58,12 +74,13 @@ export function rectangle(
     const hue = 360 * (x / canvasScaledWidth);
     for (let y = 0; y < canvasScaledHeight; y++) {
       let p = (x + y * canvasScaledWidth) * 4;
-      const { l, c, h } = epicyclesAt((1_000 * y) / canvasScaledHeight, hue, contrast);
-      const [r, g, b] = new Color("oklch", [l, c * (1 + delta), h]).srgb;
+      const lch = epicyclesAt((1_000 * y) / canvasScaledHeight, hue, contrast);
+      lch.c *= 1 + delta;
+      const rgb = lch2rgb(lch);
 
-      d[p++] = Math.round(r! * 255);
-      d[p++] = Math.round(g! * 255);
-      d[p++] = Math.round(b! * 255);
+      d[p++] = rgb.r;
+      d[p++] = rgb.g;
+      d[p++] = rgb.b;
       d[p++] = 255;
     }
   }

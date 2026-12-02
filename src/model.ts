@@ -48,6 +48,7 @@ export interface Swatch {
   /** sRGB hex, gamut-mapped from the OKLCH values above. */
   hex: string;
   color: Color;
+  rgb: { r: number; g: number; b: number };
 }
 
 export interface TwlchResult {
@@ -215,18 +216,49 @@ export function createTwlch(
     return best;
   }
 
+  const _color = new Color("oklch", [0, 0, 0]);
+
   /** One swatch: unclipped OKLCH (may be outside sRGB), plus a hex gamut-mapped to sRGB. */
   function toSwatch(shade: number, s: Lch): Swatch {
     const l = Math.min(1, Math.max(0, s.l));
     const c = Math.max(0, s.c);
     const h = wrap360(s.h);
-    const color = new Color("oklch", [l, c, h]);
-    const hex = color
-      // TODO: did we really need this?
-      // .toGamut({ space: "srgb", method: "css" })
-      // .to("srgb")
-      .toString({ format: "hex" });
-    return { shade, l, c, h, hex, color };
+    // const hex = color
+    // TODO: did we really need this?
+    // .toGamut({ space: "srgb", method: "css" })
+    // .to("srgb")
+    // .toString({ format: "hex" });
+    return {
+      shade,
+      l,
+      c,
+      h,
+      get hex() {
+        _color.l = l;
+        _color.c = c;
+        _color.h = h;
+
+        return _color.toString({ format: "hex" });
+      },
+      get color() {
+        _color.l = l;
+        _color.c = c;
+        _color.h = h;
+
+        return _color;
+      },
+      get rgb() {
+        _color.l = l;
+        _color.c = c;
+        _color.h = h;
+
+        return {
+          r: Math.round(_color.srgb[0]! * 255),
+          g: Math.round(_color.srgb[1]! * 255),
+          b: Math.round(_color.srgb[2]! * 255),
+        };
+      },
+    };
   }
 
   /** Gamut-map to sRGB and format, scaling every shade's chroma by (1 + delta). */

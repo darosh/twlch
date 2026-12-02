@@ -17,7 +17,7 @@ import type { Scale } from '$lib/store.svelte.ts'
 
 let pickerShape = $state('wheel')
 let pickerSize = $state('medium')
-let pickerScale: Scale | null = $state(null)
+let pickerScale: { scales: Scale[] } = $state({scales: [] })
 
 readHash().then((ok) => {
   if (ok === false) toast.error('Couldn\'t read the shared link')
@@ -55,12 +55,12 @@ readHash().then((ok) => {
                   <ToggleGroup.Item value="wheel">wheel</ToggleGroup.Item>
                   <ToggleGroup.Item value="rectangle">rectangle</ToggleGroup.Item>
                 </ToggleGroup.Root>
-                <CopyMenu scales={pickerScale ? [pickerScale] : []} label="Copy this scale" text="Copy scale" />
+                <CopyMenu scales={pickerScale.scales} label="Copy this scale" text="Copy scale" />
               </div>
             </div>
             <p class="text-sm text-muted-foreground mb-6">Color picker based on epicycles formula.</p>
             <div class="flex justify-center">
-              <ColorPicker onchange={(scale:Scale) => pickerScale = scale} {pickerShape} width={{small: 180, medium: 180, large: 320}[pickerSize]}
+              <ColorPicker onchange={(scale: {scales: Scale[]}) => pickerScale = scale} {pickerShape} width={{small: 180, medium: 180, large: 320}[pickerSize]}
                            height={{small: 76, medium: 180, large: 320}[pickerSize]} dark={theme.value === 'dark'} />
             </div>
           </section>
